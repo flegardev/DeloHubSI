@@ -1,0 +1,413 @@
+name: delo-hub-si
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  nginx:
+    image: nginx:1.30.3-alpine3.23-slim@sha256:d5b51cfc7d55fc7a7bcf4d1d577b9c3738331df56d68f0b1d8ac9795b9470a5a
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/public:/var/www/backend/public:ro
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - app
+    logging: *default-logging
+
+  backend:
+    image: delo-hub-si-backend:local
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: development
+      args:
+        PHP_VERSION: "8.5.8"
+        COMPOSER_VERSION: "2.9.2"
+        REDIS_EXTENSION_VERSION: "6.3.0"
+    restart: unless-stopped
+    init: true
+    environment:
+      APP_NAME: "DeloHub SI"
+      APP_ENV: local
+      APP_KEY: "${APP_KEY:-base64:ZGVsb2h1Yi1sb2NhbC1vbmx5LWRldi1rZXktMjAyNiE=}"
+      APP_DEBUG: "${APP_DEBUG:-true}"
+      APP_URL: "http://localhost:${NGINX_PORT:-8080}"
+      FRONTEND_URL: "http://localhost:${NGINX_PORT:-8080}"
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: "${LOG_LEVEL:-debug}"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: "${POSTGRES_DB:-delo_hub}"
+      DB_USERNAME: "${POSTGRES_USER:-delo_hub}"
+      DB_PASSWORD: "${POSTGRES_PASSWORD:-delo_hub_local}"
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-delo_hub_redis_local}"
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      QUEUE_AFTER_COMMIT: "true"
+      REDIS_QUEUE_BLOCK_FOR: "5"
+      MAIL_MAILER: smtp
+      MAIL_SCHEME: "null"
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: "null"
+      MAIL_PASSWORD: "null"
+      MAIL_TIMEOUT: "10"
+      MAIL_FROM_ADDRESS: "noreply@delo-hub.local"
+      MAIL_FROM_NAME: "DeloHub SI"
+      COMPANY_INVITATION_TTL_HOURS: "${COMPANY_INVITATION_TTL_HOURS:-168}"
+      FILESYSTEM_DISK: local
+      RESUME_DISK: "${RESUME_DISK:-s3}"
+      RESUME_MAX_KILOBYTES: "${RESUME_MAX_KILOBYTES:-5120}"
+      RESUME_DOWNLOAD_TTL_MINUTES: "${RESUME_DOWNLOAD_TTL_MINUTES:-5}"
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_CONNECT_TIMEOUT: "${CLAMAV_CONNECT_TIMEOUT:-3}"
+      CLAMAV_READ_TIMEOUT: "${CLAMAV_READ_TIMEOUT:-30}"
+      AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:-delo_hub}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:-delo_hub_minio_local}"
+      AWS_DEFAULT_REGION: "${AWS_DEFAULT_REGION:-eu-central-1}"
+      AWS_BUCKET: "${MINIO_BUCKET:-delo-hub}"
+      AWS_ENDPOINT: http://minio:9000
+      AWS_URL: "http://localhost:${MINIO_API_PORT:-9000}/${MINIO_BUCKET:-delo-hub}"
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "${RABBITMQ_DEFAULT_USER:-delo_hub}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_DEFAULT_PASS:-delo_hub_rabbit_local}"
+      RABBITMQ_VHOST: "${RABBITMQ_DEFAULT_VHOST:-/}"
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      SANCTUM_STATEFUL_DOMAINS: "localhost:${NGINX_PORT:-8080},127.0.0.1:${NGINX_PORT:-8080},localhost:${FRONTEND_PORT:-5173},127.0.0.1:${FRONTEND_PORT:-5173}"
+      RUN_MIGRATIONS: "${RUN_MIGRATIONS:-1}"
+      RUN_SEEDERS: "${RUN_SEEDERS:-1}"
+      RUN_COMPOSER_INSTALL: "1"
+      RUN_APP_PREPARE: "1"
+    volumes:
+      - ./backend:/var/www/backend
+      - backend_vendor:/var/www/backend/vendor
+    expose:
+      - "9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 2>/dev/null | grep -q pong",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    networks:
+      - app
+    logging: *default-logging
+
+  backend-worker:
+    extends:
+      service: backend
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --queue=security,notifications,search,default
+      - --sleep=1
+      - --tries=3
+      - --backoff=10,60,300
+      - --timeout=60
+      - --max-time=3600
+    environment:
+      RUN_APP_PREPARE: "0"
+      RUN_COMPOSER_INSTALL: "0"
+      RUN_MIGRATIONS: "0"
+      RUN_SEEDERS: "0"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    stop_grace_period: 75s
+
+  backend-scheduler:
+    extends:
+      service: backend
+    command: ["php", "artisan", "schedule:work", "--no-interaction"]
+    environment:
+      RUN_APP_PREPARE: "0"
+      RUN_COMPOSER_INSTALL: "0"
+      RUN_MIGRATIONS: "0"
+      RUN_SEEDERS: "0"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    stop_grace_period: 15s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+      target: development
+      args:
+        NODE_VERSION: "24.18.0"
+    restart: unless-stopped
+    init: true
+    environment:
+      VITE_API_BASE_URL: "${VITE_API_BASE_URL:-/api/v1}"
+      CHOKIDAR_USEPOLLING: "${CHOKIDAR_USEPOLLING:-true}"
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    networks:
+      - app
+    logging: *default-logging
+
+  postgres:
+    image: postgres:17.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-delo_hub}"
+      POSTGRES_USER: "${POSTGRES_USER:-delo_hub}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-delo_hub_local}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - app
+    logging: *default-logging
+
+  redis:
+    image: redis:8.0.2-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-delo_hub_redis_local}"
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD:-delo_hub_redis_local}"
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli --no-auth-warning -a "$${REDIS_PASSWORD}" ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - app
+    logging: *default-logging
+
+  rabbitmq:
+    image: rabbitmq:4.1.1-management-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:-delo_hub}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:-delo_hub_rabbit_local}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_DEFAULT_VHOST:-/}"
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - app
+    logging: *default-logging
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.1.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      bootstrap.memory_lock: "true"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:${ELASTICSEARCH_PORT:-9200}:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl --silent --fail 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null",
+        ]
+      interval: 10s
+      timeout: 7s
+      retries: 12
+      start_period: 45s
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    mem_limit: "${ELASTICSEARCH_MEMORY_LIMIT:-1g}"
+    networks:
+      - app
+    logging: *default-logging
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "${MAILPIT_MAX_MESSAGES:-5000}"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+    volumes:
+      - mailpit_data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - app
+    logging: *default-logging
+
+  clamav:
+    image: clamav/clamav:1.5.3
+    restart: unless-stopped
+    expose:
+      - "3310"
+    healthcheck:
+      test: ["CMD-SHELL", "printf 'nPING\\n' | nc -w 2 127.0.0.1 3310 | grep -q PONG"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    networks:
+      - app
+    logging: *default-logging
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-delo_hub}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-delo_hub_minio_local}"
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - app
+    logging: *default-logging
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-delo_hub}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-delo_hub_minio_local}"
+      MINIO_BUCKET: "${MINIO_BUCKET:-delo-hub}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        mc mb --ignore-existing "local/$${MINIO_BUCKET}"
+    restart: "no"
+    networks:
+      - app
+    logging: *default-logging
+
+networks:
+  app:
+    name: delo-hub-si
+    driver: bridge
+
+volumes:
+  backend_vendor:
+  frontend_node_modules:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  elasticsearch_data:
+  mailpit_data:
+  minio_data:

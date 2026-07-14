@@ -1,0 +1,5 @@
+# Add a verified GitHub user or team before enabling required CODEOWNERS review.
+# Example after the repository owner confirms the handle:
+# * @owner-handle
+#
+# No invented account is active in this template.

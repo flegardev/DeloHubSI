@@ -1,0 +1,376 @@
+name: ${COMPOSE_PROJECT_NAME:-delo-hub-si-production}
+
+x-logging: &production-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-environment: &backend-environment
+  APP_NAME: "DeloHub SI"
+  APP_ENV: ${APP_ENV:-production}
+  APP_KEY: ${APP_KEY:?APP_KEY must be supplied by the deployment secret store}
+  APP_DEBUG: "false"
+  ALLOW_INSECURE_CI_RUNTIME: ${ALLOW_INSECURE_CI_RUNTIME:-false}
+  APP_URL: ${APP_URL:?APP_URL must be the external HTTPS origin}
+  FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be the external HTTPS origin}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: ${POSTGRES_DB:?POSTGRES_DB is required}
+  DB_USERNAME: ${POSTGRES_USER:?POSTGRES_USER is required}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  REDIS_CLIENT: phpredis
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+  CACHE_STORE: redis
+  SESSION_DRIVER: redis
+  SESSION_SECURE_COOKIE: "true"
+  SESSION_SAME_SITE: lax
+  QUEUE_CONNECTION: redis
+  QUEUE_AFTER_COMMIT: "true"
+  REDIS_QUEUE_BLOCK_FOR: "5"
+  QUEUE_FAILED_DRIVER: database-uuids
+  MAIL_MAILER: ${MAIL_MAILER:?MAIL_MAILER is required}
+  MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+  MAIL_REQUIRE_TLS: "true"
+  MAIL_HOST: ${MAIL_HOST:?MAIL_HOST is required}
+  MAIL_PORT: ${MAIL_PORT:?MAIL_PORT is required}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_TIMEOUT: ${MAIL_TIMEOUT:-10}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?MAIL_FROM_ADDRESS is required}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-DeloHub SI}
+  COMPANY_INVITATION_TTL_HOURS: ${COMPANY_INVITATION_TTL_HOURS:-168}
+  FILESYSTEM_DISK: local
+  RESUME_DISK: s3
+  RESUME_MAX_KILOBYTES: ${RESUME_MAX_KILOBYTES:-5120}
+  RESUME_DOWNLOAD_TTL_MINUTES: ${RESUME_DOWNLOAD_TTL_MINUTES:-5}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required for private resume storage}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required for private resume storage}
+  AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:?AWS_DEFAULT_REGION is required}
+  AWS_BUCKET: ${AWS_BUCKET:?AWS_BUCKET is required}
+  AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+  AWS_USE_PATH_STYLE_ENDPOINT: ${AWS_USE_PATH_STYLE_ENDPOINT:-false}
+  CLAMAV_HOST: ${CLAMAV_HOST:?CLAMAV_HOST is required}
+  CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+  CLAMAV_CONNECT_TIMEOUT: ${CLAMAV_CONNECT_TIMEOUT:-3}
+  CLAMAV_READ_TIMEOUT: ${CLAMAV_READ_TIMEOUT:-30}
+  RESUME_SCAN_RETRY_BATCH_SIZE: ${RESUME_SCAN_RETRY_BATCH_SIZE:-100}
+  RESUME_SCAN_MAXIMUM_ATTEMPTS: ${RESUME_SCAN_MAXIMUM_ATTEMPTS:-6}
+  ELASTICSEARCH_ENABLED: "true"
+  ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:?ELASTICSEARCH_URL is required}
+  ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:?ELASTICSEARCH_USERNAME is required}
+  ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?ELASTICSEARCH_PASSWORD is required}
+  ELASTICSEARCH_VERIFY_TLS: "true"
+  ELASTICSEARCH_CA_BUNDLE: ${ELASTICSEARCH_CA_BUNDLE:-}
+  ELASTICSEARCH_JOB_INDEX: ${ELASTICSEARCH_JOB_INDEX:-delo_hub_jobs}
+  ELASTICSEARCH_CANDIDATE_LIMIT: ${ELASTICSEARCH_CANDIDATE_LIMIT:-500}
+  ELASTICSEARCH_CONNECT_TIMEOUT: ${ELASTICSEARCH_CONNECT_TIMEOUT:-2}
+  ELASTICSEARCH_TIMEOUT: ${ELASTICSEARCH_TIMEOUT:-5}
+  ELASTICSEARCH_SHARDS: ${ELASTICSEARCH_SHARDS:-1}
+  ELASTICSEARCH_REPLICAS: ${ELASTICSEARCH_REPLICAS:-1}
+  RABBITMQ_HOST: ${RABBITMQ_HOST:?RABBITMQ_HOST is required}
+  RABBITMQ_PORT: ${RABBITMQ_PORT:-5671}
+  RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER is required}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+  RABBITMQ_DOMAIN_EXCHANGE: ${RABBITMQ_DOMAIN_EXCHANGE:-delo_hub.domain}
+  RABBITMQ_CONNECTION_TIMEOUT: ${RABBITMQ_CONNECTION_TIMEOUT:-3}
+  RABBITMQ_READ_TIMEOUT: ${RABBITMQ_READ_TIMEOUT:-65}
+  RABBITMQ_WRITE_TIMEOUT: ${RABBITMQ_WRITE_TIMEOUT:-65}
+  RABBITMQ_CONFIRM_TIMEOUT: ${RABBITMQ_CONFIRM_TIMEOUT:-5}
+  RABBITMQ_HEARTBEAT: ${RABBITMQ_HEARTBEAT:-30}
+  RABBITMQ_KEEPALIVE: "true"
+  RABBITMQ_CONNECTION_NAME: ${RABBITMQ_CONNECTION_NAME:-delo-hub-outbox}
+  RABBITMQ_TLS: "true"
+  RABBITMQ_TLS_VERIFY_PEER: "true"
+  RABBITMQ_TLS_VERIFY_PEER_NAME: "true"
+  RABBITMQ_TLS_CA_FILE: ${RABBITMQ_TLS_CA_FILE:-}
+  RABBITMQ_TLS_CERT_FILE: ${RABBITMQ_TLS_CERT_FILE:-}
+  RABBITMQ_TLS_KEY_FILE: ${RABBITMQ_TLS_KEY_FILE:-}
+  RABBITMQ_TLS_KEY_PASSPHRASE: ${RABBITMQ_TLS_KEY_PASSPHRASE:-}
+  DOMAIN_OUTBOX_BATCH_SIZE: ${DOMAIN_OUTBOX_BATCH_SIZE:-100}
+  DOMAIN_OUTBOX_STALE_RESERVATION_SECONDS: ${DOMAIN_OUTBOX_STALE_RESERVATION_SECONDS:-300}
+  DOMAIN_OUTBOX_MAX_BACKOFF_SECONDS: ${DOMAIN_OUTBOX_MAX_BACKOFF_SECONDS:-300}
+  DOMAIN_OUTBOX_RETENTION_DAYS: ${DOMAIN_OUTBOX_RETENTION_DAYS:-30}
+  PRIVACY_POLICY_VERSION: ${PRIVACY_POLICY_VERSION:-2026-07-13}
+  TERMS_VERSION: ${TERMS_VERSION:-2026-07-13}
+  PRIVACY_ERASURE_TRASH_RETENTION_HOURS: ${PRIVACY_ERASURE_TRASH_RETENTION_HOURS:-24}
+  RUN_MIGRATIONS: "0"
+  RUN_SEEDERS: "0"
+
+x-backend-volumes: &backend-volumes
+  - app_storage:/var/www/backend/storage
+  - bootstrap_cache:/var/www/backend/bootstrap/cache
+
+services:
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE must identify a reviewed immutable image}
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+      target: production
+      args:
+        NODE_VERSION: "24.18.0"
+        NGINX_VERSION: "1.30.3-alpine3.23-slim"
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:uid=101,gid=101,mode=0750
+      - /tmp:uid=101,gid=101,mode=0750
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: "0.75"
+    pids_limit: 128
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_HTTP_PORT:-8080}:8080"
+    networks:
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *production-logging
+
+  backend:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must identify a reviewed immutable image}
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: production
+      args:
+        PHP_VERSION: "8.5.8"
+        COMPOSER_VERSION: "2.9.2"
+        REDIS_EXTENSION_VERSION: "6.3.0"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=1770
+    mem_limit: 768m
+    mem_reservation: 256m
+    cpus: "1.50"
+    pids_limit: 256
+    environment: *backend-environment
+    volumes: *backend-volumes
+    expose:
+      - "9000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 2>/dev/null | grep -q pong",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      edge:
+        aliases:
+          - backend
+      data:
+      outbound:
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    logging: *production-logging
+
+  migrate:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must identify a reviewed immutable image}
+    restart: "no"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=1770
+    mem_limit: 768m
+    mem_reservation: 256m
+    cpus: "1.50"
+    pids_limit: 256
+    environment:
+      <<: *backend-environment
+      PREPARE_RUNTIME_CACHES: "1"
+    volumes: *backend-volumes
+    command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *production-logging
+
+  worker:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must identify a reviewed immutable image}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=1770
+    mem_limit: 768m
+    mem_reservation: 256m
+    cpus: "1.50"
+    pids_limit: 256
+    environment: *backend-environment
+    volumes: *backend-volumes
+    command:
+      [
+        "php",
+        "artisan",
+        "queue:work",
+        "redis",
+        "--queue=security,notifications,search,default",
+        "--sleep=1",
+        "--tries=3",
+        "--backoff=10,60,300",
+        "--timeout=60",
+        "--max-time=3600",
+      ]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "artisan", "runtime:heartbeat-check", "worker", "--max-age=300", "--no-interaction"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 180s
+    networks:
+      - data
+      - outbound
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 75s
+    logging: *production-logging
+
+  scheduler:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must identify a reviewed immutable image}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=1770
+    mem_limit: 512m
+    mem_reservation: 128m
+    cpus: "1.00"
+    pids_limit: 192
+    environment: *backend-environment
+    volumes: *backend-volumes
+    command: ["php", "artisan", "schedule:work", "--no-interaction"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "artisan", "runtime:heartbeat-check", "scheduler", "--max-age=300", "--no-interaction"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 180s
+    networks:
+      - data
+      - outbound
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    logging: *production-logging
+
+  postgres:
+    image: postgres:17.5-alpine@sha256:6567bca8d7bc8c82c5922425a0baee57be8402df92bae5eacad5f01ae9544daa
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:uid=70,gid=70,mode=1770
+      - /var/run/postgresql:uid=70,gid=70,mode=0770
+    mem_limit: 1g
+    mem_reservation: 512m
+    cpus: "2.00"
+    pids_limit: 256
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 60s
+    logging: *production-logging
+
+  redis:
+    image: redis:8.0.2-alpine@sha256:48501c5ad00d5563bc30c075c7bcef41d7d98de3e9a1e6c752068c66f0a8463b
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run/redis:uid=0,gid=0,mode=0700
+      - /tmp:uid=999,gid=1000,mode=1770
+    mem_limit: 512m
+    mem_reservation: 128m
+    cpus: "1.00"
+    pids_limit: 128
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    entrypoint: ["/bin/sh", "/usr/local/bin/delo-hub-redis-entrypoint"]
+    volumes:
+      - redis_data:/data
+      - ./docker/redis/redis.production.conf:/usr/local/etc/redis/redis-base.conf:ro
+      - ./docker/redis/production-entrypoint.sh:/usr/local/bin/delo-hub-redis-entrypoint:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging: *production-logging
+
+networks:
+  edge:
+    driver: bridge
+  data:
+    driver: bridge
+    internal: true
+  outbound:
+    driver: bridge
+
+volumes:
+  app_storage:
+  bootstrap_cache:
+  postgres_data:
+  redis_data:

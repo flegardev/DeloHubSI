@@ -1,0 +1,925 @@
+{
+  "openapi": "3.1.1",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "DeloHub SI API",
+    "version": "1.0.0",
+    "summary": "Versioned REST API for the DeloHub SI employment platform.",
+    "description": "The reviewed machine-readable contract for the implemented /api/v1 surface. Sanctum personal access tokens use the HTTP Bearer scheme. Laravel validation failures use field-keyed errors. Signed email-verification and resume-download links additionally require expires and signature query parameters. Password-reset requests are enumeration-safe and reset tokens are delivered out of band. The detailed state-machine and privacy commentary remains in docs/api.md.",
+    "contact": { "name": "DeloHub SI repository security advisories" }
+  },
+  "servers": [
+    { "url": "http://localhost:8080/api/v1", "description": "Default local Compose ingress" },
+    { "url": "https://staging.example.invalid/api/v1", "description": "Placeholder; replace only after a staging domain exists" }
+  ],
+  "tags": [
+    { "name": "System" },
+    { "name": "Authentication" },
+    { "name": "Taxonomies" },
+    { "name": "Public jobs" },
+    { "name": "Candidate" },
+    { "name": "Employer" },
+    { "name": "Messaging and reports" },
+    { "name": "Company invitations" },
+    { "name": "Administration" }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Identify the API",
+        "operationId": "getApiRoot",
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Read the application liveness response",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Application process is responding.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthEnvelope" },
+                "example": { "data": { "status": "ok", "service": "DeloHub SI", "timestamp": "2026-07-13T12:00:00+00:00" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a candidate or employer account",
+        "operationId": "registerAccount",
+        "requestBody": { "$ref": "#/components/requestBodies/Register" },
+        "responses": {
+          "201": { "$ref": "#/components/responses/Auth" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Exchange credentials for a Sanctum bearer token",
+        "operationId": "login",
+        "requestBody": { "$ref": "#/components/requestBodies/Login" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Auth" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Request an enumeration-safe password-reset message",
+        "operationId": "requestPasswordReset",
+        "requestBody": { "$ref": "#/components/requestBodies/ForgotPassword" },
+        "responses": {
+          "202": { "$ref": "#/components/responses/Message" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Consume a one-time token and set a new password",
+        "operationId": "resetPassword",
+        "requestBody": { "$ref": "#/components/requestBodies/ResetPassword" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Message" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Authentication"], "summary": "Read the current account", "operationId": "getCurrentAccount",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Authentication"], "summary": "Revoke the current bearer token", "operationId": "logout",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Message" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/auth/tokens": {
+      "delete": {
+        "tags": ["Authentication"], "summary": "Revoke all bearer tokens for the current account", "operationId": "revokeAllTokens",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/auth/email/verification-notification": {
+      "post": {
+        "tags": ["Authentication"], "summary": "Queue another email-verification link", "operationId": "resendEmailVerification",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "202": { "$ref": "#/components/responses/Message" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/email/verify/{id}/{hash}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+        { "name": "hash", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["Authentication"], "summary": "Verify an email address through a signed link", "operationId": "verifyEmail",
+        "parameters": [
+          { "$ref": "#/components/parameters/SignedExpires" },
+          { "$ref": "#/components/parameters/SignedSignature" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Message" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/categories": {
+      "get": { "tags": ["Taxonomies"], "summary": "List job categories", "operationId": "listCategories", "responses": { "200": { "$ref": "#/components/responses/Collection" } } }
+    },
+    "/locations": {
+      "get": { "tags": ["Taxonomies"], "summary": "List Slovenian locations", "operationId": "listLocations", "responses": { "200": { "$ref": "#/components/responses/Collection" } } }
+    },
+    "/skills": {
+      "get": { "tags": ["Taxonomies"], "summary": "List job skills", "operationId": "listSkills", "responses": { "200": { "$ref": "#/components/responses/Collection" } } }
+    },
+    "/platform-settings": {
+      "get": {
+        "tags": ["System"], "summary": "Read allow-listed public platform settings", "operationId": "listPublicPlatformSettings",
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/jobs": {
+      "get": {
+        "tags": ["Public jobs"], "summary": "Search public jobs", "operationId": "searchJobs",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "name": "search", "in": "query", "schema": { "type": "string", "maxLength": 100 }, "description": "Uses Elasticsearch relevance and suggestions when healthy, otherwise PostgreSQL substring matching." },
+          { "name": "type", "in": "query", "schema": { "$ref": "#/components/schemas/JobType" } },
+          { "name": "location", "in": "query", "schema": { "type": "string", "maxLength": 120 } },
+          { "name": "category", "in": "query", "schema": { "type": "string", "maxLength": 120 } },
+          { "name": "skill", "in": "query", "schema": { "type": "string", "maxLength": 120 } },
+          { "name": "workplace", "in": "query", "schema": { "$ref": "#/components/schemas/Workplace" } },
+          { "name": "featured", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "published_after", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "published_before", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "min_compensation", "in": "query", "schema": { "type": "number", "minimum": 0 }, "description": "Requires type." },
+          { "name": "max_compensation", "in": "query", "schema": { "type": "number", "minimum": 0 }, "description": "Requires type and must be at least min_compensation." },
+          { "name": "seniority", "in": "query", "schema": { "type": "string", "enum": ["entry", "mid", "senior", "lead"] }, "description": "Allowed only with type=career." },
+          { "name": "contract", "in": "query", "schema": { "type": "string", "enum": ["permanent", "fixed_term"] }, "description": "Allowed only with type=career." },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["relevance", "date", "compensation"] } },
+          { "name": "direction", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 12 } }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/JobCollection" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/jobs/{slug}": {
+      "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-z0-9-]+$" } }],
+      "get": {
+        "tags": ["Public jobs"], "summary": "Read a public job", "operationId": "getJob",
+        "responses": { "200": { "$ref": "#/components/responses/Job" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/jobs/{jobSlug}/applications": {
+      "parameters": [{ "name": "jobSlug", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-z0-9-]+$" } }],
+      "post": {
+        "tags": ["Candidate"], "summary": "Apply to a public job", "operationId": "createApplication",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Application" },
+        "responses": {
+          "201": { "$ref": "#/components/responses/Ok" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/applications/{application}/messages": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Messaging and reports"], "summary": "List and mark read messages for an authorized active application", "operationId": "listApplicationMessages", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "post": {
+        "tags": ["Messaging and reports"], "summary": "Send a message on an authorized active application", "operationId": "createApplicationMessage", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ApplicationMessage" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "423": { "$ref": "#/components/responses/Locked" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/reports": {
+      "post": {
+        "tags": ["Messaging and reports"], "summary": "Report an authorized job, company, or application", "operationId": "createAbuseReport", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/AbuseReport" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/company-invitations/preview": {
+      "post": {
+        "tags": ["Company invitations"], "summary": "Preview an invitation without exposing its raw token", "operationId": "previewCompanyInvitation",
+        "requestBody": { "$ref": "#/components/requestBodies/InvitationToken" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/company-invitations/accept": {
+      "post": {
+        "tags": ["Company invitations"], "summary": "Accept an invitation as its verified employer recipient", "operationId": "acceptCompanyInvitation",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/InvitationToken" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/resumes/{resume}/download": {
+      "parameters": [{ "name": "resume", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Candidate"], "summary": "Download one clean-scanned resume through a signed capability", "operationId": "downloadResume",
+        "parameters": [{ "$ref": "#/components/parameters/SignedExpires" }, { "$ref": "#/components/parameters/SignedSignature" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Binary" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/candidate/profile": {
+      "get": {
+        "tags": ["Candidate"], "summary": "Read the current candidate profile", "operationId": "getCandidateProfile",
+        "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      },
+      "put": {
+        "tags": ["Candidate"], "summary": "Create or replace the current candidate profile", "operationId": "updateCandidateProfile",
+        "security": [{ "BearerAuth": [] }], "requestBody": { "$ref": "#/components/requestBodies/CandidateProfile" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } }
+      }
+    },
+    "/candidate/privacy/requests": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List the current candidate's privacy requests", "operationId": "listCandidatePrivacyRequests", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/PrivacyRequestCollection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/candidate/privacy/export": {
+      "get": {
+        "tags": ["Candidate"], "summary": "Export the current candidate's account data as JSON", "operationId": "exportCandidateData", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/PrivacyExport" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/privacy/restriction": {
+      "post": {
+        "tags": ["Candidate"], "summary": "Restrict processing of the current candidate's account", "operationId": "restrictCandidateProcessing", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/PrivacyConfirmation" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "delete": {
+        "tags": ["Candidate"], "summary": "Resume processing of the current candidate's account", "operationId": "resumeCandidateProcessing", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/PrivacyConfirmation" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/privacy/account": {
+      "delete": {
+        "tags": ["Candidate"], "summary": "Permanently erase the current candidate account while retaining required history", "operationId": "eraseCandidateAccount", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/AccountErasure" },
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/resumes": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List owned resumes and malware-scan states", "operationId": "listResumes", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/ResumeCollection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      },
+      "post": {
+        "tags": ["Candidate"], "summary": "Upload a private resume into malware-scan quarantine", "operationId": "uploadResume", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ResumeUpload" },
+        "responses": { "201": { "$ref": "#/components/responses/Resume" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/resumes/{resume}": {
+      "parameters": [{ "name": "resume", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "delete": {
+        "tags": ["Candidate"], "summary": "Delete an unused owned resume", "operationId": "deleteResume", "security": [{ "BearerAuth": [] }],
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" } }
+      }
+    },
+    "/candidate/resumes/{resume}/download-url": {
+      "parameters": [{ "name": "resume", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Candidate"], "summary": "Mint a short-lived signed URL for a clean-scanned resume", "operationId": "createResumeDownloadUrl", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/applications": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List owned applications", "operationId": "listCandidateApplications", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "job_id", "in": "query", "schema": { "type": "integer", "minimum": 1 } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/candidate/applications/{application}": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Candidate"], "summary": "Read an owned application and status history", "operationId": "getCandidateApplication", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/candidate/applications/{application}/withdraw": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Candidate"], "summary": "Withdraw an eligible owned application", "operationId": "withdrawApplication", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/OptionalNote" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/saved-jobs": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List saved public jobs", "operationId": "listSavedJobs", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/saved-jobs/status": {
+      "get": {
+        "tags": ["Candidate"], "summary": "Resolve saved state for a bounded job-ID set", "operationId": "getSavedJobStatus", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "job_ids[]", "in": "query", "required": true, "schema": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "maxItems": 100 } }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/saved-jobs/{jobSlug}": {
+      "parameters": [{ "name": "jobSlug", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-z0-9-]+$" } }],
+      "put": {
+        "tags": ["Candidate"], "summary": "Save a public job idempotently", "operationId": "saveJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "delete": {
+        "tags": ["Candidate"], "summary": "Remove a saved job idempotently", "operationId": "removeSavedJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/job-alerts": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List owned job alerts", "operationId": "listJobAlerts", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "post": {
+        "tags": ["Candidate"], "summary": "Create a verified candidate job alert", "operationId": "createJobAlert", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/JobAlert" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/job-alerts/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "patch": {
+        "tags": ["Candidate"], "summary": "Update an owned job alert", "operationId": "updateJobAlert", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/JobAlert" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "delete": {
+        "tags": ["Candidate"], "summary": "Delete an owned job alert", "operationId": "deleteJobAlert", "security": [{ "BearerAuth": [] }],
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/notifications": {
+      "get": {
+        "tags": ["Candidate"], "summary": "List candidate database notifications", "operationId": "listNotifications", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/candidate/notifications/{id}/read": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "post": {
+        "tags": ["Candidate"], "summary": "Mark an owned notification read", "operationId": "markNotificationRead", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/companies": {
+      "get": {
+        "tags": ["Employer"], "summary": "List companies visible to the employer or administrator", "operationId": "listEmployerCompanies", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      },
+      "post": {
+        "tags": ["Employer"], "summary": "Create an employer-owned company", "operationId": "createCompany", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Company" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/companies/{company}/submit-verification": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Submit or resubmit a company for verification", "operationId": "submitCompanyVerification", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/CompanyVerification" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/companies/{company}/team": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "Read company members and invitation history", "operationId": "getCompanyTeam", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/companies/{company}/invitations": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Invite a manager to a verified owned company", "operationId": "createCompanyInvitation", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/CompanyInvitation" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/companies/{company}/invitations/{invitation}": {
+      "parameters": [
+        { "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+        { "name": "invitation", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+      ],
+      "delete": {
+        "tags": ["Employer"], "summary": "Revoke a pending company invitation", "operationId": "revokeCompanyInvitation", "security": [{ "BearerAuth": [] }],
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs": {
+      "get": {
+        "tags": ["Employer"], "summary": "List company-scoped employer jobs", "operationId": "listEmployerJobs", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      },
+      "post": {
+        "tags": ["Employer"], "summary": "Create a typed job draft", "operationId": "createEmployerJob", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/JobWrite" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "Read a company-scoped employer job", "operationId": "getEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "patch": {
+        "tags": ["Employer"], "summary": "Update a company-scoped employer job", "operationId": "updateEmployerJob", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/JobWrite" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "delete": {
+        "tags": ["Employer"], "summary": "Delete an unused company-scoped job", "operationId": "deleteEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}/publish": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Publish a job and submit it for moderation", "operationId": "publishEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}/pause": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Pause a published job", "operationId": "pauseEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}/close": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Close a job", "operationId": "closeEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}/duplicate": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Employer"], "summary": "Duplicate a company-scoped job as a fresh draft", "operationId": "duplicateEmployerJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/jobs/{job}/analytics": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "Read owned job views, applications, conversion, status, and daily metrics", "operationId": "getEmployerJobAnalytics", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "name": "days", "in": "query", "schema": { "type": "integer", "minimum": 7, "maximum": 365, "default": 30 } }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" } }
+      }
+    },
+    "/employer/jobs/{job}/applications": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "List applications for a company-scoped job", "operationId": "listEmployerJobApplications", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/ApplicationStatus" } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/employer/applications/{application}": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "Read an applicant, history, notes, and signed resume URL", "operationId": "getEmployerApplication", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/employer/applications/{application}/status": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "patch": {
+        "tags": ["Employer"], "summary": "Advance an application through the employer pipeline", "operationId": "updateEmployerApplicationStatus", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ApplicationStatus" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/employer/applications/{application}/notes": {
+      "parameters": [{ "name": "application", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Employer"], "summary": "List private employer notes for an application", "operationId": "listApplicationNotes", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "post": {
+        "tags": ["Employer"], "summary": "Create a private employer application note", "operationId": "createApplicationNote", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ApplicationNote" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "tags": ["Administration"], "summary": "Read moderation and audit counters", "operationId": "getAdminOverview", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/companies": {
+      "get": {
+        "tags": ["Administration"], "summary": "List companies for moderation", "operationId": "listAdminCompanies", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "verified", "rejected"] } }, { "name": "search", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/companies/{company}": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Administration"], "summary": "Read a company moderation record", "operationId": "getAdminCompany", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/companies/{company}/approve": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Approve a pending company verification", "operationId": "approveCompany", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ModerationApproval" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/companies/{company}/reject": {
+      "parameters": [{ "name": "company", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Reject a pending company verification", "operationId": "rejectCompany", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ModerationRejection" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/jobs": {
+      "get": {
+        "tags": ["Administration"], "summary": "List jobs for moderation", "operationId": "listAdminJobs", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "approved", "rejected"] } }, { "name": "search", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/jobs/{job}": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "get": {
+        "tags": ["Administration"], "summary": "Read a job moderation record", "operationId": "getAdminJob", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/jobs/{job}/approve": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Approve a pending published job", "operationId": "approveJob", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ModerationApproval" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/jobs/{job}/reject": {
+      "parameters": [{ "name": "job", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Reject a pending or approved job", "operationId": "rejectJob", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ModerationRejection" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "tags": ["Administration"], "summary": "List minimized append-only audit records", "operationId": "listAuditLogs", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "action", "in": "query", "schema": { "type": "string", "maxLength": 120 } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/privacy-requests": {
+      "get": {
+        "tags": ["Administration"], "summary": "List minimized privacy-request lifecycle records", "operationId": "listAdminPrivacyRequests", "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "name": "type", "in": "query", "schema": { "type": "string", "enum": ["export", "restriction", "erasure"] } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "processing", "completed", "rejected", "cancelled"] } },
+          { "name": "candidate_id", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "requested_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "requested_to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 } }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "tags": ["Administration"], "summary": "List abuse reports for review", "operationId": "listAdminReports", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["open", "reviewing", "resolved", "dismissed"] } }, { "name": "target_type", "in": "query", "schema": { "type": "string", "enum": ["job", "company", "application"] } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/reports/{report}": {
+      "parameters": [{ "name": "report", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "patch": {
+        "tags": ["Administration"], "summary": "Review or close an abuse report", "operationId": "reviewAdminReport", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/ReportReview" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": ["Administration"], "summary": "List accounts for administration", "operationId": "listAdminUsers", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "search", "in": "query", "schema": { "type": "string", "maxLength": 120 } }, { "name": "role", "in": "query", "schema": { "type": "string", "enum": ["candidate", "employer", "admin"] } }, { "name": "suspended", "in": "query", "schema": { "type": "boolean" } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/users/{user}/suspension": {
+      "parameters": [{ "name": "user", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Suspend a non-administrator and revoke active access", "operationId": "suspendUser", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/UserSuspension" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      },
+      "delete": {
+        "tags": ["Administration"], "summary": "Lift an account suspension", "operationId": "restoreSuspendedUser", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/taxonomy/{type}": {
+      "parameters": [{ "name": "type", "in": "path", "required": true, "schema": { "type": "string", "enum": ["categories", "locations", "skills"] } }],
+      "post": {
+        "tags": ["Administration"], "summary": "Create an allow-listed taxonomy entry", "operationId": "createTaxonomyEntry", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/TaxonomyEntry" },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/taxonomy/{type}/{id}": {
+      "parameters": [{ "name": "type", "in": "path", "required": true, "schema": { "type": "string", "enum": ["categories", "locations", "skills"] } }, { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+      "patch": {
+        "tags": ["Administration"], "summary": "Update an allow-listed taxonomy entry", "operationId": "updateTaxonomyEntry", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/TaxonomyEntry" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "tags": ["Administration"], "summary": "List all validated platform settings", "operationId": "listAdminPlatformSettings", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/settings/{key}": {
+      "parameters": [{ "name": "key", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-z0-9_]+$" } }],
+      "patch": {
+        "tags": ["Administration"], "summary": "Update a configured platform setting through its allow-listed rules", "operationId": "updatePlatformSetting", "security": [{ "BearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/PlatformSetting" },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/system": {
+      "get": {
+        "tags": ["Administration"], "summary": "Read minimized dependency, queue, and outbox health", "operationId": "getAdminSystemOverview", "security": [{ "BearerAuth": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/admin/system/failed-jobs": {
+      "get": {
+        "tags": ["Administration"], "summary": "List minimized failed-queue job metadata", "operationId": "listAdminFailedJobs", "security": [{ "BearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Page" }, { "name": "per_page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }],
+        "responses": { "200": { "$ref": "#/components/responses/Collection" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "Laravel Sanctum personal access token" }
+    },
+    "parameters": {
+      "Page": { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+      "SignedExpires": { "name": "expires", "in": "query", "required": true, "schema": { "type": "integer" }, "description": "Unix expiry timestamp emitted by Laravel's signed URL generator." },
+      "SignedSignature": { "name": "signature", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Laravel HMAC signature. Treat the complete URL as a bearer capability." }
+    },
+    "schemas": {
+      "JsonObject": { "type": "object", "additionalProperties": true },
+      "ApiEnvelope": {
+        "type": "object", "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/JsonObject" }, "message": { "type": "string" } }
+      },
+      "CollectionEnvelope": {
+        "type": "object", "required": ["data"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/JsonObject" } },
+          "links": { "$ref": "#/components/schemas/JsonObject" },
+          "meta": { "$ref": "#/components/schemas/JsonObject" }
+        }
+      },
+      "Message": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string" } } },
+      "Error": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string" } } },
+      "ValidationError": {
+        "type": "object", "required": ["message", "errors"],
+        "properties": {
+          "message": { "type": "string" },
+          "errors": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+        }
+      },
+      "HealthEnvelope": {
+        "type": "object", "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "object", "required": ["status", "service", "timestamp"],
+            "properties": {
+              "status": { "const": "ok" },
+              "service": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "User": {
+        "type": "object", "required": ["id", "name", "email", "role", "email_verified", "created_at"],
+        "properties": {
+          "id": { "type": "integer" }, "name": { "type": "string" }, "email": { "type": "string", "format": "email" },
+          "role": { "type": "string", "enum": ["candidate", "employer", "admin"] }, "email_verified": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AuthEnvelope": {
+        "type": "object", "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "object", "required": ["user", "token"],
+            "properties": { "user": { "$ref": "#/components/schemas/User" }, "token": { "type": "string", "writeOnly": true } }
+          }
+        }
+      },
+      "JobType": { "type": "string", "enum": ["student", "career"] },
+      "Workplace": { "type": "string", "enum": ["on_site", "hybrid", "remote"] },
+      "ApplicationStatus": { "type": "string", "enum": ["submitted", "reviewing", "shortlisted", "interview", "offer", "hired", "rejected", "withdrawn"] },
+      "JobSummary": {
+        "type": "object", "required": ["id", "slug", "title", "type", "location", "workplace", "featured", "company", "skills"],
+        "properties": {
+          "id": { "type": "integer" }, "slug": { "type": "string" }, "title": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/JobType" }, "location": { "type": "string" },
+          "workplace": { "$ref": "#/components/schemas/Workplace" }, "compensation": { "type": ["string", "null"] },
+          "published_at": { "type": ["string", "null"], "format": "date-time" }, "featured": { "type": "boolean" },
+          "company": { "$ref": "#/components/schemas/JsonObject" }, "skills": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "JobEnvelope": { "type": "object", "required": ["data"], "properties": { "data": { "allOf": [{ "$ref": "#/components/schemas/JobSummary" }, { "type": "object", "properties": { "description": { "type": "string" }, "expires_at": { "type": ["string", "null"], "format": "date" }, "details": { "type": ["object", "null"], "additionalProperties": true } } }] } } },
+      "JobCollectionEnvelope": {
+        "type": "object", "required": ["data", "search"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/JobSummary" } },
+          "links": { "$ref": "#/components/schemas/JsonObject" },
+          "meta": { "$ref": "#/components/schemas/JsonObject" },
+          "search": {
+            "type": "object", "required": ["backend", "suggestions"],
+            "properties": {
+              "backend": { "type": "string", "enum": ["elasticsearch", "postgresql"] },
+              "suggestions": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      },
+      "Resume": {
+        "type": "object",
+        "required": ["id", "display_name", "original_filename", "mime_type", "size_bytes", "is_default", "erased_at", "scan_status", "scanned_at", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "display_name": { "type": "string", "maxLength": 120 },
+          "original_filename": { "type": "string", "maxLength": 255 },
+          "mime_type": { "type": "string", "enum": ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+          "size_bytes": { "type": "integer", "minimum": 1 },
+          "is_default": { "type": "boolean" },
+          "erased_at": { "type": ["string", "null"], "format": "date-time" },
+          "scan_status": { "type": "string", "enum": ["pending", "clean", "infected", "error"], "description": "Only clean resumes can be used in an application or downloaded." },
+          "scanned_at": { "type": ["string", "null"], "format": "date-time" },
+          "created_at": { "type": ["string", "null"], "format": "date-time" },
+          "updated_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "ResumeEnvelope": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/Resume" } } },
+      "ResumeCollectionEnvelope": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Resume" } } } },
+      "PrivacyRequest": {
+        "type": "object", "required": ["reference", "type", "status", "requested_at"],
+        "properties": {
+          "reference": { "type": "string", "format": "uuid" },
+          "type": { "type": "string", "enum": ["export", "restriction", "erasure"] },
+          "status": { "type": "string", "enum": ["pending", "processing", "completed", "rejected", "cancelled"] },
+          "outcome_code": { "type": ["string", "null"] },
+          "requested_at": { "type": "string", "format": "date-time" },
+          "completed_at": { "type": ["string", "null"], "format": "date-time" },
+          "cancelled_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "PrivacyRequestCollectionEnvelope": {
+        "type": "object", "required": ["data"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/PrivacyRequest" } } }
+      }
+    },
+    "requestBodies": {
+      "Register": {
+        "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "email", "password", "password_confirmation", "role"], "properties": { "name": { "type": "string", "maxLength": 255 }, "email": { "type": "string", "format": "email" }, "password": { "type": "string", "format": "password", "minLength": 12 }, "password_confirmation": { "type": "string", "format": "password" }, "role": { "type": "string", "enum": ["candidate", "employer"] }, "device_name": { "type": "string" } }, "example": { "name": "Maja Kovač", "email": "maja@example.test", "password": "Correct-Horse-2026!", "password_confirmation": "Correct-Horse-2026!", "role": "candidate" } } } }
+      },
+      "Login": {
+        "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "format": "password" }, "device_name": { "type": "string", "default": "web" } }, "example": { "email": "candidate@demo.delohub.si", "password": "DemoPass123!", "device_name": "web" } } } }
+      },
+      "ForgotPassword": {
+        "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email", "maxLength": 255 } }, "example": { "email": "candidate@example.test" } } } }
+      },
+      "ResetPassword": {
+        "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token", "email", "password", "password_confirmation"], "properties": { "token": { "type": "string", "writeOnly": true, "maxLength": 255 }, "email": { "type": "string", "format": "email", "maxLength": 255 }, "password": { "type": "string", "format": "password", "writeOnly": true, "minLength": 12 }, "password_confirmation": { "type": "string", "format": "password", "writeOnly": true } } } } }
+      },
+      "InvitationToken": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token"], "properties": { "token": { "type": "string", "minLength": 64, "writeOnly": true } } } } } },
+      "CompanyInvitation": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email", "maxLength": 255 } }, "example": { "email": "manager@example.test" } } } } },
+      "Company": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "registration_number"], "properties": { "name": { "type": "string", "maxLength": 255 }, "registration_number": { "type": "string", "maxLength": 100 }, "description": { "type": ["string", "null"], "maxLength": 5000 }, "website": { "type": ["string", "null"], "format": "uri" }, "logo_url": { "type": ["string", "null"], "format": "uri" } } } } } },
+      "CompanyVerification": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "registration_number": { "type": "string", "maxLength": 100 }, "submission_note": { "type": ["string", "null"], "maxLength": 5000 } } } } } },
+      "CandidateProfile": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["profile_type"], "properties": { "location_id": { "type": ["integer", "null"] }, "profile_type": { "type": "string", "enum": ["student", "career", "both"] }, "headline": { "type": ["string", "null"], "maxLength": 160 }, "bio": { "type": ["string", "null"], "maxLength": 5000 }, "phone": { "type": ["string", "null"], "maxLength": 40 }, "student_profile": { "type": ["object", "null"], "additionalProperties": true }, "career_profile": { "type": ["object", "null"], "additionalProperties": true } } } } } },
+      "ResumeUpload": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "format": "binary", "description": "Private PDF, DOC, or DOCX; maximum 5 MiB by default. The upload is quarantined until ClamAV records a clean verdict." }, "display_name": { "type": ["string", "null"], "maxLength": 120 }, "is_default": { "type": "boolean" } } } } } },
+      "Application": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["resume_id"], "properties": { "resume_id": { "type": "integer", "minimum": 1, "description": "An owned resume whose scan_status is clean." }, "cover_message": { "type": ["string", "null"], "maxLength": 10000 } }, "example": { "resume_id": 9, "cover_message": "Z veseljem bi predstavila svoje projektne izkušnje." } } } } },
+      "OptionalNote": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "note": { "type": ["string", "null"], "maxLength": 5000 } } } } } },
+      "ApplicationStatus": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "$ref": "#/components/schemas/ApplicationStatus" }, "note": { "type": ["string", "null"], "maxLength": 5000 } } } } } },
+      "ApplicationNote": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["body"], "properties": { "body": { "type": "string", "maxLength": 10000 } } } } } },
+      "ApplicationMessage": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["body"], "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 2000 } }, "example": { "body": "Ali ste na voljo za razgovor v sredo?" } } } } },
+      "AbuseReport": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["target_type", "target_id", "category", "details"], "properties": { "target_type": { "type": "string", "enum": ["job", "company", "application"] }, "target_id": { "type": "integer", "minimum": 1 }, "category": { "type": "string", "enum": ["spam", "fraud", "discrimination", "privacy", "other"] }, "details": { "type": "string", "minLength": 20, "maxLength": 2000 } } } } } },
+      "ReportReview": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["reviewing", "resolved", "dismissed"] }, "resolution_note": { "type": ["string", "null"], "minLength": 10, "maxLength": 2000, "description": "Required when resolved or dismissed." } } } } } },
+      "UserSuspension": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string", "minLength": 10, "maxLength": 1000 } } } } } },
+      "TaxonomyEntry": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string", "minLength": 2, "maxLength": 120 }, "slug": { "type": ["string", "null"], "minLength": 2, "maxLength": 140 }, "region": { "type": ["string", "null"], "maxLength": 120, "description": "Locations only." } }, "description": "name is required for creation; PATCH fields are partial." } } } },
+      "PlatformSetting": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["value"], "properties": { "value": { "type": ["string", "integer", "null"], "description": "Validated against the allow-listed rules for the path key." } } } } } },
+      "PrivacyConfirmation": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string", "format": "password", "writeOnly": true } } } } } },
+      "AccountErasure": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["password", "confirmation", "acknowledge_retained_history"], "properties": { "password": { "type": "string", "format": "password", "writeOnly": true }, "confirmation": { "type": "string", "const": "DELETE" }, "acknowledge_retained_history": { "type": "boolean", "const": true } }, "example": { "password": "current-password", "confirmation": "DELETE", "acknowledge_retained_history": true } } } } },
+      "JobAlert": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "frequency"], "properties": { "name": { "type": "string", "maxLength": 120 }, "keywords": { "type": ["string", "null"], "maxLength": 120 }, "job_type": { "oneOf": [{ "$ref": "#/components/schemas/JobType" }, { "type": "null" }] }, "workplace": { "oneOf": [{ "$ref": "#/components/schemas/Workplace" }, { "type": "null" }] }, "category_id": { "type": ["integer", "null"] }, "location_id": { "type": ["integer", "null"] }, "frequency": { "type": "string", "enum": ["daily", "weekly"] }, "is_active": { "type": "boolean" } } } } } },
+      "JobWrite": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["company_id", "type", "title", "description", "category_id", "location_id", "workplace", "skill_ids", "details"], "properties": { "company_id": { "type": "integer" }, "type": { "$ref": "#/components/schemas/JobType" }, "title": { "type": "string", "maxLength": 180 }, "description": { "type": "string", "maxLength": 20000 }, "category_id": { "type": "integer" }, "location_id": { "type": "integer" }, "workplace": { "$ref": "#/components/schemas/Workplace" }, "skill_ids": { "type": "array", "items": { "type": "integer" }, "uniqueItems": true }, "featured": { "type": "boolean" }, "expires_at": { "type": ["string", "null"], "format": "date" }, "details": { "type": "object", "additionalProperties": true } } } } } },
+      "ModerationApproval": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "note": { "type": ["string", "null"], "maxLength": 5000 } } } } } },
+      "ModerationRejection": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string", "maxLength": 5000 } } } } } }
+    },
+    "responses": {
+      "Ok": { "description": "Successful JSON response.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiEnvelope" } } } },
+      "Auth": { "description": "Authenticated account and newly issued token.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthEnvelope" }, "example": { "data": { "user": { "id": 3, "name": "Maja Kovač", "email": "maja@example.test", "role": "candidate", "email_verified": true, "created_at": "2026-07-13T12:00:00+00:00" }, "token": "3|plain-text-token-returned-once" } } } } },
+      "Message": { "description": "Successful message response.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Message" } } } },
+      "Collection": { "description": "Successful collection response.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CollectionEnvelope" } } } },
+      "Job": { "description": "Public job detail.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobEnvelope" } } } },
+      "JobCollection": { "description": "Paginated public jobs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobCollectionEnvelope" } } } },
+      "Resume": { "description": "Private resume metadata and its safe malware-scan state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResumeEnvelope" } } } },
+      "ResumeCollection": { "description": "Owned private resumes and safe malware-scan states.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResumeCollectionEnvelope" } } } },
+      "PrivacyRequestCollection": { "description": "The candidate's privacy request history.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrivacyRequestCollectionEnvelope" } } } },
+      "PrivacyExport": { "description": "A non-cacheable JSON export of the candidate's account data.", "headers": { "Content-Disposition": { "schema": { "type": "string" } }, "X-Privacy-Request": { "schema": { "type": "string", "format": "uuid" } }, "Cache-Control": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/JsonObject" } } } } } },
+      "NoContent": { "description": "Operation completed without a response body." },
+      "Binary": { "description": "Private non-cacheable resume attachment.", "headers": { "Content-Disposition": { "schema": { "type": "string" } }, "Cache-Control": { "schema": { "type": "string" } } }, "content": { "application/pdf": { "schema": { "type": "string", "format": "binary" } }, "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+      "Unauthorized": { "description": "Bearer token is missing, expired, or invalid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "message": "Unauthenticated." } } } },
+      "Forbidden": { "description": "Authenticated caller or signed link cannot perform this action.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "message": "This action is unauthorized." } } } },
+      "NotFound": { "description": "The resource is absent or deliberately hidden by its authorization boundary.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "message": "Not Found" } } } },
+      "ValidationError": { "description": "Field-keyed validation or state-transition failure.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" }, "example": { "message": "The given data was invalid.", "errors": { "email": ["The email field must be a valid email address."] } } } } },
+      "Locked": { "description": "The authenticated account is suspended or has restricted the requested processing.", "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "code": { "type": "string", "enum": ["account_suspended", "processing_restricted"] } } }] } } } },
+      "TooManyRequests": { "description": "The route-specific rate limit was exceeded.", "headers": { "Retry-After": { "schema": { "type": "integer" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "message": "Too Many Attempts." } } } }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Reviewed branch, tag, or commit to deploy
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-deployment
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build immutable images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: staging
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+      backend_image: ${{ steps.images.outputs.backend }}@${{ steps.backend-build.outputs.digest }}
+      web_image: ${{ steps.images.outputs.web }}@${{ steps.web-build.outputs.digest }}
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Resolve immutable image names
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Require successful canonical CI for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.revision.outputs.sha }}
+        run: |
+          successful_runs=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$REVISION&status=success&per_page=1" \
+            --jq '.total_count')
+          if [ "$successful_runs" -lt 1 ]; then
+            echo "::error::Revision $REVISION has no successful canonical CI run."
+            exit 1
+          fi
+
+      - name: Set image outputs
+        id: images
+        env:
+          SHA: ${{ steps.revision.outputs.sha }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          owner=$(printf '%s' "$REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "backend=ghcr.io/$owner/delo-hub-si-backend:$SHA" >> "$GITHUB_OUTPUT"
+          echo "web=ghcr.io/$owner/delo-hub-si-web:$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Validate repository contracts
+        run: |
+          python scripts/validate_openapi.py --spec docs/openapi.json
+          python scripts/scan_secrets.py
+          python scripts/verify_immutable_refs.py
+          docker compose --env-file .env.production.example -f compose.production.yaml config --quiet
+
+      - name: Sign in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build and push backend
+        id: backend-build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: production
+          push: true
+          tags: ${{ steps.images.outputs.backend }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=php-production
+          cache-to: type=gha,mode=max,scope=php-production
+
+      - name: Build and push web
+        id: web-build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/nginx/Dockerfile
+          target: production
+          push: true
+          tags: ${{ steps.images.outputs.web }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=web-production
+          cache-to: type=gha,mode=max,scope=web-production
+
+  deploy:
+    name: Deploy through approved staging environment
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment: staging
+    env:
+      STAGING_SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+      STAGING_SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+      STAGING_SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+      STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+      STAGING_SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+      STAGING_DEPLOY_PATH: ${{ secrets.STAGING_DEPLOY_PATH }}
+      STAGING_REGISTRY_USER: ${{ secrets.STAGING_REGISTRY_USER }}
+      STAGING_REGISTRY_TOKEN: ${{ secrets.STAGING_REGISTRY_TOKEN }}
+      STAGING_HEALTH_URL: ${{ secrets.STAGING_HEALTH_URL }}
+      BACKEND_IMAGE: ${{ needs.build.outputs.backend_image }}
+      WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+    steps:
+      - name: Check out deployed contract
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      - name: Require staging environment secrets
+        shell: bash
+        run: |
+          required=(
+            STAGING_SSH_HOST STAGING_SSH_PORT STAGING_SSH_USER STAGING_SSH_PRIVATE_KEY
+            STAGING_SSH_KNOWN_HOSTS STAGING_DEPLOY_PATH STAGING_REGISTRY_USER
+            STAGING_REGISTRY_TOKEN STAGING_HEALTH_URL
+          )
+          for name in "${required[@]}"; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required staging environment secret is missing: $name"
+              exit 1
+            fi
+          done
+          [[ "$STAGING_SSH_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "::error::Invalid staging SSH host"; exit 1; }
+          [[ "$STAGING_SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo "::error::Invalid staging SSH port"; exit 1; }
+          if [ "$STAGING_SSH_PORT" -lt 1 ] || [ "$STAGING_SSH_PORT" -gt 65535 ]; then
+            echo "::error::Staging SSH port is out of range"
+            exit 1
+          fi
+          [[ "$STAGING_SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid staging SSH user"; exit 1; }
+          [[ "$STAGING_DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "::error::Invalid staging deploy path"; exit 1; }
+          [[ "$STAGING_REGISTRY_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid registry user"; exit 1; }
+          [[ "$STAGING_HEALTH_URL" =~ ^https://[^[:space:]]+$ ]] || { echo "::error::Staging health URL must use HTTPS"; exit 1; }
+
+      - name: Configure verified SSH host
+        shell: bash
+        run: |
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$STAGING_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$STAGING_SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 0600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+
+      - name: Upload reviewed Compose contract
+        shell: bash
+        run: |
+          ssh -p "$STAGING_SSH_PORT" "$STAGING_SSH_USER@$STAGING_SSH_HOST" \
+            "install -d -m 0755 '$STAGING_DEPLOY_PATH/docker/redis'"
+          scp -P "$STAGING_SSH_PORT" compose.production.yaml \
+            "$STAGING_SSH_USER@$STAGING_SSH_HOST:$STAGING_DEPLOY_PATH/compose.production.yaml.next"
+          scp -P "$STAGING_SSH_PORT" docker/redis/redis.production.conf docker/redis/production-entrypoint.sh \
+            "$STAGING_SSH_USER@$STAGING_SSH_HOST:$STAGING_DEPLOY_PATH/docker/redis/"
+          ssh -p "$STAGING_SSH_PORT" "$STAGING_SSH_USER@$STAGING_SSH_HOST" \
+            "install -m 0644 '$STAGING_DEPLOY_PATH/compose.production.yaml.next' '$STAGING_DEPLOY_PATH/compose.production.yaml' && \
+             chmod 0644 '$STAGING_DEPLOY_PATH/docker/redis/redis.production.conf' && \
+             chmod 0755 '$STAGING_DEPLOY_PATH/docker/redis/production-entrypoint.sh' && \
+             rm -f '$STAGING_DEPLOY_PATH/compose.production.yaml.next'"
+
+      - name: Pull and activate immutable images
+        shell: bash
+        run: |
+          printf '%s' "$STAGING_REGISTRY_TOKEN" | \
+            ssh -p "$STAGING_SSH_PORT" "$STAGING_SSH_USER@$STAGING_SSH_HOST" \
+              "docker login ghcr.io --username '$STAGING_REGISTRY_USER' --password-stdin"
+          ssh -p "$STAGING_SSH_PORT" "$STAGING_SSH_USER@$STAGING_SSH_HOST" \
+            "cd '$STAGING_DEPLOY_PATH' && \
+             BACKEND_IMAGE='$BACKEND_IMAGE' WEB_IMAGE='$WEB_IMAGE' \
+             docker compose --env-file .env.production -f compose.production.yaml pull && \
+             BACKEND_IMAGE='$BACKEND_IMAGE' WEB_IMAGE='$WEB_IMAGE' \
+             docker compose --env-file .env.production -f compose.production.yaml up -d --no-build"
+
+      - name: Verify public staging health
+        run: curl --fail --show-error --silent --retry 12 --retry-delay 5 "$STAGING_HEALTH_URL"

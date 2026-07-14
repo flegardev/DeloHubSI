@@ -1,0 +1,53 @@
+# Local configuration and secrets (commit only sanitized examples)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# PHP / Laravel
+/backend/vendor/
+/backend/.phpunit.cache/
+/backend/.phpunit.result.cache
+/backend/auth.json
+/backend/public/hot
+/backend/public/storage
+/backend/storage/*.key
+/backend/storage/logs/*.log
+/backend/bootstrap/cache/*.php
+!/backend/bootstrap/cache/.gitignore
+
+# JavaScript / Vue
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/.eslintcache
+*.tsbuildinfo
+
+# Tests and generated reports
+/coverage/
+/backend/coverage/
+/frontend/coverage/
+/playwright-report/
+/frontend/playwright-report/
+/test-results/
+/.phpunit.cache/
+
+# IDEs and local tooling
+/.idea/
+/.vscode/
+*.code-workspace
+*.suo
+*.user
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
