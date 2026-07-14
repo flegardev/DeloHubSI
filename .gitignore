@@ -51,3 +51,12 @@ Desktop.ini
 *.tmp
 *.swp
 *~
+
+# PostgreSQL backup artifacts
+*.dump
+*.dump.sha256
+docs/.portfolio-capture/
+docs/screenshots/*.next
+docs/screenshots/*.previous
+docs/demo/*.next
+docs/demo/*.previous

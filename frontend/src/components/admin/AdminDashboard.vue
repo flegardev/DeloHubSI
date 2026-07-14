@@ -28,6 +28,24 @@ const tabs: Array<{ id: AdminTab; label: string; shortLabel: string }> = [
   { id: 'operations', label: 'Operativno upravljanje', shortLabel: 'Upravljanje' },
 ]
 
+function activateAdjacentTab(event: KeyboardEvent, currentTab: AdminTab) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+
+  event.preventDefault()
+  const currentIndex = tabs.findIndex((tab) => tab.id === currentTab)
+  const nextIndex =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+  const nextTab = tabs[nextIndex]
+  if (!nextTab) return
+
+  activeTab.value = nextTab.id
+  requestAnimationFrame(() => document.getElementById(`admin-tab-${nextTab.id}`)?.focus())
+}
+
 async function loadOverview() {
   isLoadingOverview.value = true
   overviewError.value = ''
@@ -52,8 +70,10 @@ onMounted(loadOverview)
 </script>
 
 <template>
-  <main id="main-content" class="min-h-[70vh] bg-slate-50 pb-20">
-    <section class="border-b border-brand-900 bg-brand-950 py-10 text-white sm:py-14">
+  <main id="main-content" class="workspace-page min-h-[70vh] bg-slate-50 pb-20">
+    <section
+      class="workspace-hero border-b border-brand-900 bg-brand-950 py-10 text-white sm:py-14"
+    >
       <div class="page-container flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span class="eyebrow !text-coral-400">{{ $t('Skrbniško središče') }}</span>
@@ -91,7 +111,7 @@ onMounted(loadOverview)
       <AdminOverviewCards v-else-if="overview" :overview="overview" />
 
       <nav
-        class="mt-7 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card sm:grid-cols-4"
+        class="sticky top-24 z-20 mt-7 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-card backdrop-blur-xl sm:grid-cols-4"
         :aria-label="$t('Skrbniška področja')"
         role="tablist"
       >
@@ -109,7 +129,9 @@ onMounted(loadOverview)
           role="tab"
           :aria-selected="activeTab === tab.id"
           :aria-controls="`admin-panel-${tab.id}`"
+          :tabindex="activeTab === tab.id ? 0 : -1"
           @click="activeTab = tab.id"
+          @keydown="activateAdjacentTab($event, tab.id)"
         >
           <span class="sm:hidden">{{ $t(tab.shortLabel) }}</span>
           <span class="hidden sm:inline">{{ $t(tab.label) }}</span>

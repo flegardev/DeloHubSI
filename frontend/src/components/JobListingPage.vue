@@ -170,6 +170,26 @@ const alertPayload = computed<Omit<JobAlertPayload, 'frequency' | 'is_active'>>(
     location_id: selectedLocation.value?.id ?? null,
   }
 })
+const activeFilterCount = computed(
+  () =>
+    Object.entries(appliedFilters.value).filter(
+      ([key, value]) => key !== 'page' && key !== 'direction' && value !== '' && value !== false,
+    ).length,
+)
+const activeAdvancedFilterCount = computed(
+  () =>
+    [
+      appliedFilters.value.skill,
+      appliedFilters.value.featured,
+      appliedFilters.value.published_after,
+      appliedFilters.value.published_before,
+      appliedFilters.value.min_compensation,
+      appliedFilters.value.max_compensation,
+      appliedFilters.value.seniority,
+      appliedFilters.value.contract,
+      appliedFilters.value.sort,
+    ].filter(Boolean).length,
+)
 
 function cleanFilters(): JobFilters {
   return {
@@ -228,13 +248,23 @@ function submitSearch() {
   void load(query)
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion:' + 'reduce)').matches
+  )
+}
+
 function changePage(page: number) {
   filters.page = page
   const query = { ...appliedFilters.value, page }
   appliedFilters.value = query
   void router.replace({ query: routeQuery(query) })
   void load(query)
-  window.scrollTo({ top: 260, behavior: 'smooth' })
+  window.scrollTo({
+    top: 260,
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  })
 }
 
 function applySuggestion(suggestion: string) {
@@ -415,7 +445,10 @@ onMounted(() => void loadTaxonomies())
             {{ $t('Išči') }}
           </button>
 
-          <details class="col-span-full rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <details
+            class="col-span-full rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+            :open="activeAdvancedFilterCount > 0"
+          >
             <summary class="cursor-pointer text-sm font-black text-slate-700">
               {{ $t('Več filtrov') }}
             </summary>
@@ -529,6 +562,23 @@ onMounted(() => void loadTaxonomies())
             </div>
           </details>
         </form>
+
+        <div
+          v-if="activeFilterCount > 0"
+          class="relative -top-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-950"
+          role="status"
+        >
+          <span class="font-extrabold">
+            {{ $t('Aktivni filtri: {count}', { count: formatNumberValue(activeFilterCount) }) }}
+          </span>
+          <button
+            class="min-h-11 rounded-lg px-3 font-extrabold text-brand-700 hover:bg-white"
+            type="button"
+            @click="resetFilters"
+          >
+            {{ $t('Počisti filtre') }}
+          </button>
+        </div>
 
         <div
           v-if="taxonomyError"

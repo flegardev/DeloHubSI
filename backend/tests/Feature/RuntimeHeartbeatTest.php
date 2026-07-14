@@ -39,4 +39,13 @@ class RuntimeHeartbeatTest extends TestCase
             ->expectsOutputToContain('runtime-heartbeat')
             ->assertSuccessful();
     }
+
+    public function test_health_command_fails_cleanly_when_the_heartbeat_store_is_unavailable(): void
+    {
+        Cache::shouldReceive('get')->once()->andThrow(new \RuntimeException('connection details'));
+
+        $this->artisan('runtime:heartbeat-check', ['role' => 'worker'])
+            ->expectsOutput('The worker heartbeat store is unavailable.')
+            ->assertFailed();
+    }
 }

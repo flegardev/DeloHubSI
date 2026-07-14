@@ -399,7 +399,6 @@ services:
 
 networks:
   app:
-    name: delo-hub-si
     driver: bridge
 
 volumes:

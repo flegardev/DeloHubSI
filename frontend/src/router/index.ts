@@ -3,6 +3,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { applyRouteMetadata, focusRouteContent } from './metadata'
 import { i18n } from '@/i18n'
 
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion:' + 'reduce)').matches
+  )
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -156,7 +163,10 @@ const router = createRouter({
       },
     },
   ],
-  scrollBehavior: () => ({ top: 0, behavior: 'smooth' }),
+  scrollBehavior: () => ({
+    top: 0,
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  }),
 })
 
 router.afterEach(async (to) => {

@@ -33,6 +33,7 @@ const typeLabels: Record<TaxonomyType, string> = {
   locations: 'Lokacije',
   skills: 'Spretnosti',
 }
+const taxonomyTypes = Object.keys(typeLabels) as TaxonomyType[]
 
 const activeItems = computed(() => taxonomies.value[activeType.value])
 
@@ -78,6 +79,25 @@ function cancelEdit() {
 function activateType(type: TaxonomyType) {
   activeType.value = type
   cancelEdit()
+}
+
+function activateAdjacentType(event: KeyboardEvent, currentType: TaxonomyType) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+
+  event.preventDefault()
+  const currentIndex = taxonomyTypes.indexOf(currentType)
+  const nextIndex =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? taxonomyTypes.length - 1
+        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + taxonomyTypes.length) %
+          taxonomyTypes.length
+  const nextType = taxonomyTypes[nextIndex]
+  if (!nextType) return
+
+  activateType(nextType)
+  requestAnimationFrame(() => document.getElementById(`taxonomy-tab-${nextType}`)?.focus())
 }
 
 async function createItem() {
@@ -152,13 +172,17 @@ onMounted(loadTaxonomies)
     >
       <button
         v-for="(label, type) in typeLabels"
+        :id="`taxonomy-tab-${type}`"
         :key="type"
         class="focus-ring rounded-lg px-2 py-2.5 text-sm font-black"
         :class="activeType === type ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'"
         type="button"
         role="tab"
         :aria-selected="activeType === type"
+        :aria-controls="`taxonomy-panel-${type}`"
+        :tabindex="activeType === type ? 0 : -1"
         @click="activateType(type)"
+        @keydown="activateAdjacentType($event, type)"
       >
         {{ $t(label) }}
       </button>
@@ -188,7 +212,12 @@ onMounted(loadTaxonomies)
       :message="loadError"
       @retry="loadTaxonomies"
     />
-    <template v-else>
+    <div
+      v-else
+      :id="`taxonomy-panel-${activeType}`"
+      role="tabpanel"
+      :aria-labelledby="`taxonomy-tab-${activeType}`"
+    >
       <form
         class="mt-5 rounded-2xl border border-brand-100 bg-brand-50/50 p-4"
         @submit.prevent="createItem"
@@ -319,6 +348,6 @@ onMounted(loadTaxonomies)
           </form>
         </article>
       </div>
-    </template>
+    </div>
   </section>
 </template>

@@ -36,5 +36,6 @@ describe('CandidateDashboard discovery isolation', () => {
     expect(wrapper.find('[data-testid="saved-jobs"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="job-alerts"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="notifications"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="#candidate-profile"]').exists()).toBe(false)
   })
 })

@@ -126,7 +126,7 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 
 <template>
-  <main id="main-content" class="bg-slate-50 pb-20">
+  <main id="main-content" class="detail-page bg-slate-50 pb-24 lg:pb-20">
     <div v-if="isLoading" class="page-container py-12 sm:py-16">
       <StatusPanel status="loading" />
     </div>
@@ -141,7 +141,7 @@ onBeforeUnmount(() => controller?.abort())
     </div>
 
     <template v-else-if="job">
-      <section class="border-b border-slate-200 bg-white py-10 sm:py-14">
+      <section class="detail-hero border-b border-slate-200 bg-white py-10 sm:py-14">
         <div class="page-container">
           <RouterLink
             class="focus-ring inline-flex rounded-md text-sm font-bold text-brand-700 hover:text-brand-800"
@@ -203,7 +203,7 @@ onBeforeUnmount(() => controller?.abort())
       </section>
 
       <div class="page-container mt-8 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-9">
+        <article class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-card sm:p-9">
           <span class="eyebrow">{{ $t('O prostem mestu') }}</span>
           <h2 class="mt-3 text-2xl font-black tracking-[-0.03em] text-slate-900">
             {{ $t('Opis dela') }}
@@ -241,8 +241,8 @@ onBeforeUnmount(() => controller?.abort())
           </template>
         </article>
 
-        <aside class="space-y-5 lg:sticky lg:top-28">
-          <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+        <aside class="order-first flex flex-col gap-5 lg:order-none lg:sticky lg:top-28">
+          <section class="order-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
             <h2 class="text-lg font-black text-slate-900">{{ $t('Ključni podatki') }}</h2>
 
             <dl v-if="studentDetails" class="mt-5 divide-y divide-slate-100 text-sm">
@@ -391,8 +391,8 @@ onBeforeUnmount(() => controller?.abort())
             </dl>
           </section>
 
-          <JobApplicationPanel :job="job" />
-          <ReportJobAction :job-id="job.id" :job-title="job.title" />
+          <JobApplicationPanel class="order-1" :job="job" />
+          <ReportJobAction class="order-3" :job-id="job.id" :job-title="job.title" />
         </aside>
       </div>
     </template>

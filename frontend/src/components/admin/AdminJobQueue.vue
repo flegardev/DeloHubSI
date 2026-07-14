@@ -246,6 +246,8 @@ onMounted(loadJobs)
               "
               type="button"
               :disabled="isModerating"
+              :aria-pressed="selectedId === job.id"
+              aria-controls="admin-job-detail"
               @click="selectJob(job)"
             >
               <div class="flex items-start justify-between gap-3">
@@ -297,7 +299,7 @@ onMounted(loadJobs)
           </nav>
         </div>
 
-        <div class="min-w-0">
+        <div id="admin-job-detail" class="min-w-0 scroll-mt-40">
           <div
             v-if="!selectedId"
             class="grid min-h-72 place-items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"

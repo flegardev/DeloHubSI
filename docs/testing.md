@@ -84,6 +84,9 @@ sequentially against an isolated Compose project and removes its volumes afterwa
 triaged with the retained screenshot, trace, video, HTTP response, and container logs; do not weaken assertions to
 hide a service-startup or authorization defect.
 
+The development network is Compose-project scoped, so a unique `COMPOSE_PROJECT_NAME` keeps service discovery
+isolated when a disposable test project runs alongside another local project.
+
 ## Service integration checks
 
 Local Compose provides every essential integration without paid accounts:
@@ -100,13 +103,16 @@ rate-limit, moderation, and application workflows also have backend feature cove
 
 ## Production and recovery gates
 
-CI builds the production PHP and Nginx targets, scans fixed critical container findings, starts the production
-Compose contract without demo seeding, and checks the public health and OpenAPI endpoints. A green image smoke test
-does not replace operator verification of TLS, external dependencies, monitoring, or backup destinations.
+CI builds the production PHP and Nginx targets, fails on high or critical container findings for which an upstream
+fix is available, starts the production Compose contract without demo seeding, and checks the public health,
+required ingress security headers, and OpenAPI endpoints. Unfixed operating-system or vendor findings remain visible
+for triage but are outside that blocking image-scan scope. A green image smoke test does not replace operator
+verification of TLS, external dependencies, monitoring, or backup destinations.
 
 Backup scripts include explicit target and ephemeral-test confirmations. Follow the
 [backup and restore runbook](runbooks/backup-restore.md) for a real dump/restore exercise; never infer recoverability
-from a successful backup command alone.
+from a successful backup command alone. The repository ignores `*.dump` and `*.dump.sha256` artifacts, but operators
+should still write backups directly to access-controlled storage outside the working tree.
 
 ## Reporting results
 

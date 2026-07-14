@@ -100,6 +100,20 @@ function clearFeedback() {
   verificationErrorCompanyId.value = null
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion:' + 'reduce)').matches
+  )
+}
+
+function scrollToWorkspaceElement(element: HTMLElement | null) {
+  element?.scrollIntoView?.({
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    block: 'start',
+  })
+}
+
 function captureError(error: unknown, target: 'company' | 'verification' | 'job' | 'operation') {
   const message =
     error instanceof ApiError ? error.message : translate('Prišlo je do nepričakovane napake.')
@@ -221,7 +235,7 @@ async function changeJobPage(page: number) {
   if (page === jobPagination.value?.current_page || !(await loadJobs(page))) return
 
   await nextTick()
-  jobListAnchor.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  scrollToWorkspaceElement(jobListAnchor.value)
 }
 
 async function loadTaxonomies() {
@@ -337,7 +351,7 @@ async function editJob(job: EmployerJob) {
     editingJob.value = await employerApi.getJob(job.id)
     formVersion.value += 1
     await nextTick()
-    formAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToWorkspaceElement(formAnchor.value)
   } catch (error) {
     captureError(error, 'operation')
   } finally {
@@ -356,7 +370,7 @@ async function openApplications(job: EmployerJob) {
   selectedAnalyticsJob.value = null
   selectedApplicantsJob.value = job
   await nextTick()
-  pipelineAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollToWorkspaceElement(pipelineAnchor.value)
 }
 
 function closeApplications() {
@@ -382,7 +396,7 @@ async function openAnalytics(job: EmployerJob) {
   selectedApplicantsJob.value = null
   selectedAnalyticsJob.value = job
   await nextTick()
-  analyticsAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollToWorkspaceElement(analyticsAnchor.value)
 }
 
 function closeAnalytics() {
@@ -393,8 +407,8 @@ onMounted(loadWorkspace)
 </script>
 
 <template>
-  <main id="main-content" class="min-h-[70vh] bg-slate-50 pb-20">
-    <section class="bg-brand-950 py-10 text-white sm:py-14">
+  <main id="main-content" class="workspace-page min-h-[70vh] bg-slate-50 pb-20">
+    <section class="workspace-hero bg-brand-950 py-10 text-white sm:py-14">
       <div class="page-container flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span class="eyebrow !text-coral-400">{{ $t('Delodajalski prostor') }}</span>
@@ -412,6 +426,21 @@ onMounted(loadWorkspace)
         </span>
       </div>
     </section>
+
+    <div
+      v-if="!isLoading && !loadError && companies.length > 0"
+      class="sticky top-[4.5rem] z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl"
+    >
+      <nav
+        class="page-container flex gap-1 overflow-x-auto py-2"
+        :aria-label="$t('Delodajalski prostor')"
+      >
+        <a class="workspace-nav-link" href="#employer-team">{{ $t('Ekipa') }}</a>
+        <a class="workspace-nav-link" href="#employer-companies">{{ $t('Podjetja') }}</a>
+        <a class="workspace-nav-link" href="#employer-jobs">{{ $t('Oglasi') }}</a>
+        <a class="workspace-nav-link" href="#employer-job-form">{{ $t('Pripravite oglas') }}</a>
+      </nav>
+    </div>
 
     <div class="page-container py-8">
       <StatusPanel v-if="isLoading" status="loading" />
@@ -504,10 +533,13 @@ onMounted(loadWorkspace)
             </div>
           </section>
 
-          <EmployerTeamPanel :companies="companies" />
+          <EmployerTeamPanel id="employer-team" class="scroll-mt-36" :companies="companies" />
 
-          <div class="mt-6 grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <aside class="space-y-3 lg:sticky lg:top-28" :aria-label="$t('Podjetja')">
+          <div
+            id="employer-companies"
+            class="scroll-mt-36 mt-6 grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]"
+          >
+            <aside class="space-y-3 lg:sticky lg:top-36" :aria-label="$t('Podjetja')">
               <article
                 v-for="company in companies"
                 :key="company.id"
@@ -553,7 +585,7 @@ onMounted(loadWorkspace)
               </article>
             </aside>
 
-            <div ref="jobListAnchor" class="min-w-0 scroll-mt-28">
+            <div id="employer-jobs" ref="jobListAnchor" class="min-w-0 scroll-mt-36">
               <StatusPanel v-if="isJobsLoading && jobs.length === 0" status="loading" />
               <section
                 v-else-if="jobsLoadError && jobs.length === 0"
@@ -584,6 +616,13 @@ onMounted(loadWorkspace)
                   :busy-job-id="busyJobId"
                   :verified-company-ids="verifiedCompanyIds"
                   :selected-job-id="selectedApplicantsJob?.id ?? selectedAnalyticsJob?.id ?? null"
+                  :selected-view="
+                    selectedApplicantsJob
+                      ? 'applications'
+                      : selectedAnalyticsJob
+                        ? 'analytics'
+                        : null
+                  "
                   @page="changeJobPage"
                   @action="changeStatus"
                   @edit="editJob"
@@ -604,7 +643,7 @@ onMounted(loadWorkspace)
             <EmployerJobAnalyticsPanel :job="selectedAnalyticsJob" @close="closeAnalytics" />
           </div>
 
-          <div ref="formAnchor" class="scroll-mt-28 mt-7">
+          <div id="employer-job-form" ref="formAnchor" class="scroll-mt-36 mt-7">
             <section
               v-if="isTaxonomyLoading"
               class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card"

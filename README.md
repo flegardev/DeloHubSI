@@ -41,10 +41,20 @@ The walkthrough uses only deterministic fictional local seed data. [Watch the re
 [![DeloHub SI desktop home page](docs/screenshots/home-desktop.png)](docs/screenshots/home-desktop.png)
 
 Representative captures: [career discovery](docs/screenshots/career-jobs.png),
+[career job detail](docs/screenshots/job-detail.png),
 [candidate dashboard](docs/screenshots/candidate-dashboard.png),
 [employer analytics](docs/screenshots/employer-analytics.png),
 [admin operations](docs/screenshots/admin-operations.png), and
 [mobile home](docs/screenshots/home-mobile.png).
+
+Refresh the release evidence against the local Compose port with the locked Playwright runtime. The capture stays
+portable through `PLAYWRIGHT_BASE_URL`; it stages and validates every artifact before replacing the published media:
+
+```powershell
+cd frontend
+$env:PLAYWRIGHT_BASE_URL = 'http://127.0.0.1:8080'
+npm run portfolio:capture
+```
 
 ## Technology
 

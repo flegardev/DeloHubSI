@@ -7,7 +7,17 @@ describe('StatusPanel', () => {
     const wrapper = mount(StatusPanel, { props: { status: 'loading' } })
 
     expect(wrapper.attributes('aria-busy')).toBe('true')
-    expect(wrapper.text()).toContain('Nalaganje prostih mest')
+    expect(wrapper.attributes('role')).toBe('status')
+    expect(wrapper.text()).toContain('Pripravljamo ...')
+    expect(wrapper.get('[aria-hidden="true"]')).toBeTruthy()
+  })
+
+  it('accepts loading copy for the surrounding workflow', () => {
+    const wrapper = mount(StatusPanel, {
+      props: { status: 'loading', loadingLabel: 'Nalaganje ekipe' },
+    })
+
+    expect(wrapper.text()).toContain('Nalaganje ekipe')
   })
 
   it('renders an API error and emits retry', async () => {

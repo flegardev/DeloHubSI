@@ -144,3 +144,81 @@ test('mobile navigation is accessible without horizontal overflow', async ({ pag
     .toBe(true)
   expect(browserErrors, browserErrors.join('\n')).toEqual([])
 })
+
+test('discovery recovers from a failed request and survives browser navigation', async ({
+  page,
+}) => {
+  const browserErrors = captureBrowserErrors(page)
+  let failNextJobsRequest = true
+
+  await page.route('**/api/v1/jobs*', async (route) => {
+    const requestUrl = new URL(route.request().url())
+    if (requestUrl.pathname.endsWith('/jobs') && failNextJobsRequest) {
+      failNextJobsRequest = false
+      await route.abort('failed')
+      return
+    }
+    await route.continue()
+  })
+
+  await page.goto('/career-jobs')
+  await expect(page.getByRole('button', { name: 'Poskusi znova', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Poskusi znova', exact: true }).click()
+  await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
+
+  await page.locator('a[href^="/jobs/"]').first().click()
+  await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+$/)
+  await page.goBack()
+  await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
+  const unexpectedBrowserErrors = browserErrors.filter((error) => !error.includes('net::ERR_FAILED'))
+  expect(browserErrors.some((error) => error.includes('net::ERR_FAILED'))).toBe(true)
+  expect(unexpectedBrowserErrors, unexpectedBrowserErrors.join('\n')).toEqual([])
+})
+
+test('key surfaces remain keyboard-usable and overflow-free across breakpoints', async ({
+  page,
+}) => {
+  const browserErrors = captureBrowserErrors(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  for (const viewport of [
+    { width: 320, height: 720 },
+    { width: 768, height: 900 },
+    { width: 1024, height: 900 },
+    { width: 1440, height: 960 },
+  ]) {
+    await page.setViewportSize(viewport)
+    for (const path of ['/', '/career-jobs', '/jobs/backend-php-razvijalec']) {
+      await page.goto(path)
+      await expect(page.locator('main h1')).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        )
+        .toBe(true)
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginAs(page, 'admin@demo.delohub.si', '/admin')
+  const companiesTab = page.getByRole('tab', { name: 'Preverjanje podjetij' })
+  await companiesTab.focus()
+  await companiesTab.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Moderiranje oglasov' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  await page.getByRole('tab', { name: 'Operativno upravljanje' }).click()
+  const reportsTab = page.getByRole('tab', { name: 'Prijave kršitev' })
+  await reportsTab.focus()
+  await reportsTab.press('End')
+  await expect(page.getByRole('tab', { name: 'Stanje sistema' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await logout(page)
+  expect(browserErrors, browserErrors.join('\n')).toEqual([])
+})

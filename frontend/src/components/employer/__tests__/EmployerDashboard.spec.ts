@@ -76,6 +76,18 @@ describe('EmployerDashboard job summary', () => {
     expect(wrapper.findComponent({ name: 'EmployerTeamPanel' }).exists()).toBe(true)
   })
 
+  it('does not render workspace links before a company exists', async () => {
+    apiMocks.getCompanies.mockResolvedValue([])
+    apiMocks.getJobs.mockResolvedValue({ data: [] })
+    apiMocks.getTaxonomies.mockResolvedValue({ categories: [], locations: [], skills: [] })
+
+    const wrapper = shallowMount(EmployerDashboard, { props: { userName: 'Maja' } })
+    await flushPromises()
+
+    expect(wrapper.find('a[href="#employer-companies"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'CompanyCreateForm' }).exists()).toBe(true)
+  })
+
   it('keeps company team access available when jobs and taxonomies fail', async () => {
     const employerCompany = company()
     apiMocks.getCompanies.mockResolvedValue([employerCompany])

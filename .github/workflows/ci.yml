@@ -329,18 +329,18 @@ jobs:
           cache-from: type=gha,scope=web-production
           cache-to: type=gha,mode=max,scope=web-production
 
-      - name: Scan images for fixed critical vulnerabilities
+      - name: Scan images for fixed high or critical vulnerabilities
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$HOME/.cache/trivy:/root/.cache/" \
             aquasec/trivy:0.64.1@sha256:a8ca29078522f30393bdb34225e4c0994d38f37083be81a42da3a2a7e1488e9e \
-            image --no-progress --ignore-unfixed --severity CRITICAL --exit-code 1 delo-hub-si-backend:ci
+            image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 delo-hub-si-backend:ci
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$HOME/.cache/trivy:/root/.cache/" \
             aquasec/trivy:0.64.1@sha256:a8ca29078522f30393bdb34225e4c0994d38f37083be81a42da3a2a7e1488e9e \
-            image --no-progress --ignore-unfixed --severity CRITICAL --exit-code 1 delo-hub-si-web:ci
+            image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 delo-hub-si-web:ci
 
       - name: Start production topology
         run: docker compose --env-file .env.production.example -f compose.production.yaml up -d --no-build --wait --wait-timeout 300
@@ -349,6 +349,20 @@ jobs:
         run: |
           curl --fail --show-error --silent --retry 20 --retry-delay 3 --retry-all-errors \
             http://127.0.0.1:18081/api/v1/health
+          headers="$RUNNER_TEMP/delo-hub-production-headers.txt"
+          curl --fail --show-error --silent --dump-header "$headers" --output /dev/null \
+            http://127.0.0.1:18081/
+          assert_header() {
+            header_name="$1"
+            expected_value="$2"
+            if ! tr -d '\r' < "$headers" | grep -Eiq "^${header_name}:[[:space:]]*${expected_value}[[:space:]]*$"; then
+              echo "::error::Production ingress is missing ${header_name}: ${expected_value}."
+              exit 1
+            fi
+          }
+          assert_header "x-content-type-options" "nosniff"
+          assert_header "x-frame-options" "deny"
+          assert_header "referrer-policy" "strict-origin-when-cross-origin"
           curl --fail --show-error --silent http://127.0.0.1:18081/openapi.json >/dev/null
           docker compose --env-file .env.production.example -f compose.production.yaml exec -T \
             -e XDG_CONFIG_HOME=/tmp backend \

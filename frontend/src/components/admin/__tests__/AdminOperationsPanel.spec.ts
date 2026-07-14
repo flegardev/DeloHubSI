@@ -35,5 +35,10 @@ describe('AdminOperationsPanel', () => {
       'operations-tab-privacy',
     )
     expect(wrapper.text()).toContain('privacy panel')
+
+    await wrapper.get('#operations-tab-privacy').trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.get('#operations-tab-users').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('#operations-tab-privacy').attributes('tabindex')).toBe('-1')
+    expect(wrapper.get('#operations-tab-users').attributes('tabindex')).toBe('0')
   })
 })

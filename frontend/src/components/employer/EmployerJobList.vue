@@ -9,11 +9,13 @@ const props = withDefaults(
     busyJobId: number | null
     verifiedCompanyIds: number[]
     selectedJobId?: number | null
+    selectedView?: 'applications' | 'analytics' | null
     pagination?: PaginationMeta | null
     loadingPage?: boolean
   }>(),
   {
     selectedJobId: null,
+    selectedView: null,
     pagination: null,
     loadingPage: false,
   },
@@ -200,7 +202,7 @@ function publishLabel(job: EmployerJob): string {
             <button
               class="btn-secondary !min-h-10"
               type="button"
-              :aria-pressed="selectedJobId === job.id"
+              :aria-pressed="selectedJobId === job.id && selectedView === 'applications'"
               @click="$emit('applications', job)"
             >
               {{ $t('Prijave') }}
@@ -211,7 +213,7 @@ function publishLabel(job: EmployerJob): string {
             <button
               class="btn-secondary !min-h-10"
               type="button"
-              :aria-pressed="selectedJobId === job.id"
+              :aria-pressed="selectedJobId === job.id && selectedView === 'analytics'"
               @click="$emit('analytics', job)"
             >
               {{ $t('Analitika') }}

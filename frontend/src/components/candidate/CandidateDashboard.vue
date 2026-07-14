@@ -203,8 +203,8 @@ onMounted(loadWorkspace)
 </script>
 
 <template>
-  <main id="main-content" class="min-h-[70vh] bg-slate-50 pb-20">
-    <section class="bg-brand-950 py-10 text-white sm:py-14">
+  <main id="main-content" class="workspace-page min-h-[70vh] bg-slate-50 pb-20">
+    <section class="workspace-hero bg-brand-950 py-10 text-white sm:py-14">
       <div class="page-container flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span class="eyebrow !text-coral-400">{{ $t('Kandidatni prostor') }}</span>
@@ -220,6 +220,23 @@ onMounted(loadWorkspace)
         </RouterLink>
       </div>
     </section>
+
+    <div
+      v-if="!isLoading && !loadError"
+      class="sticky top-[4.5rem] z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl"
+    >
+      <nav
+        class="page-container flex gap-1 overflow-x-auto py-2"
+        :aria-label="$t('Kandidatni prostor')"
+      >
+        <a v-if="!processingRestrictedAt" class="workspace-nav-link" href="#candidate-profile">
+          {{ $t('Profil') }}
+        </a>
+        <a class="workspace-nav-link" href="#candidate-documents">{{ $t('Dokumenti') }}</a>
+        <a class="workspace-nav-link" href="#candidate-applications">{{ $t('Prijave') }}</a>
+        <a class="workspace-nav-link" href="#candidate-privacy">{{ $t('Zasebnost') }}</a>
+      </nav>
+    </div>
 
     <div class="page-container py-8">
       <StatusPanel v-if="isLoading" status="loading" />
@@ -309,6 +326,8 @@ onMounted(loadWorkspace)
       <div v-if="!isLoading && !loadError" class="mt-6 space-y-6">
         <CandidateProfileForm
           v-if="!processingRestrictedAt"
+          id="candidate-profile"
+          class="scroll-mt-36"
           :profile="profile"
           :locations="locations"
           :submitting="isSavingProfile"
@@ -316,7 +335,9 @@ onMounted(loadWorkspace)
           @save="saveProfile"
         />
         <ResumeManager
+          id="candidate-documents"
           :key="resumeFormVersion"
+          class="scroll-mt-36"
           :resumes="resumes"
           :busy-id="resumeBusyId"
           :errors="resumeErrors"
@@ -327,6 +348,8 @@ onMounted(loadWorkspace)
           @download="downloadResume"
         />
         <ApplicationTracker
+          id="candidate-applications"
+          class="scroll-mt-36"
           :applications="applications"
           :pagination="applicationMeta"
           :loading-page="isLoadingApplications"
@@ -335,7 +358,11 @@ onMounted(loadWorkspace)
           @withdraw="withdrawApplication"
           @page="loadApplicationPage"
         />
-        <CandidatePrivacyPanel :processing-restricted-at="processingRestrictedAt" />
+        <CandidatePrivacyPanel
+          id="candidate-privacy"
+          class="scroll-mt-36"
+          :processing-restricted-at="processingRestrictedAt"
+        />
       </div>
     </div>
   </main>

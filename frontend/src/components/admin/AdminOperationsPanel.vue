@@ -18,6 +18,24 @@ const tabs: Array<{ id: OperationsTab; label: string; shortLabel: string }> = [
   { id: 'settings', label: 'Nastavitve platforme', shortLabel: 'Nastavitve' },
   { id: 'system', label: 'Stanje sistema', shortLabel: 'Sistem' },
 ]
+
+function activateAdjacentTab(event: KeyboardEvent, currentTab: OperationsTab) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+
+  event.preventDefault()
+  const currentIndex = tabs.findIndex((tab) => tab.id === currentTab)
+  const nextIndex =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+  const nextTab = tabs[nextIndex]
+  if (!nextTab) return
+
+  activeTab.value = nextTab.id
+  requestAnimationFrame(() => document.getElementById(`operations-tab-${nextTab.id}`)?.focus())
+}
 </script>
 
 <template>
@@ -41,7 +59,9 @@ const tabs: Array<{ id: OperationsTab; label: string; shortLabel: string }> = [
         role="tab"
         :aria-selected="activeTab === tab.id"
         :aria-controls="'operations-panel-' + tab.id"
+        :tabindex="activeTab === tab.id ? 0 : -1"
         @click="activeTab = tab.id"
+        @keydown="activateAdjacentTab($event, tab.id)"
       >
         <span class="sm:hidden">{{ $t(tab.shortLabel) }}</span>
         <span class="hidden sm:inline">{{ $t(tab.label) }}</span>

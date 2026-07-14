@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class CheckRuntimeHeartbeat extends Command
 {
@@ -26,7 +27,13 @@ class CheckRuntimeHeartbeat extends Command
             return self::INVALID;
         }
 
-        $lastSeen = (int) Cache::get("runtime.{$role}.last_seen", 0);
+        try {
+            $lastSeen = (int) Cache::get("runtime.{$role}.last_seen", 0);
+        } catch (Throwable) {
+            $this->error("The {$role} heartbeat store is unavailable.");
+
+            return self::FAILURE;
+        }
 
         if ($lastSeen <= 0 || now()->getTimestamp() - $lastSeen > $maxAge) {
             $this->error("The {$role} heartbeat is missing or stale.");

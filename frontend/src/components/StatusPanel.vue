@@ -4,10 +4,12 @@ withDefaults(
     status: 'loading' | 'empty' | 'error'
     title?: string
     message?: string
+    loadingLabel?: string
   }>(),
   {
     title: '',
     message: '',
+    loadingLabel: '',
   },
 )
 
@@ -15,32 +17,44 @@ defineEmits<{ retry: [] }>()
 </script>
 
 <template>
-  <div v-if="status === 'loading'" aria-live="polite" aria-busy="true" class="space-y-3">
-    <span class="sr-only">{{ $t('Nalaganje prostih mest') }}</span>
-    <div
-      v-for="index in 3"
-      :key="index"
-      class="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
-    >
-      <div class="flex gap-4">
-        <div class="size-12 shrink-0 rounded-xl bg-slate-100" />
-        <div class="flex-1 space-y-3">
-          <div class="h-4 w-1/3 rounded bg-slate-100" />
-          <div class="h-5 w-2/3 rounded bg-slate-200" />
-          <div class="h-3 w-1/2 rounded bg-slate-100" />
+  <div
+    v-if="status === 'loading'"
+    class="surface-panel overflow-hidden p-5 sm:p-6"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    aria-busy="true"
+  >
+    <span class="sr-only">{{ loadingLabel || $t('Pripravljamo ...') }}</span>
+    <div class="animate-pulse" aria-hidden="true">
+      <div class="flex items-center gap-4">
+        <div class="size-11 shrink-0 rounded-xl bg-slate-200" />
+        <div class="min-w-0 flex-1 space-y-2.5">
+          <div class="h-3 w-28 max-w-1/3 rounded-full bg-slate-200" />
+          <div class="h-5 w-72 max-w-4/5 rounded-full bg-slate-200" />
         </div>
+      </div>
+      <div class="mt-6 grid gap-3 sm:grid-cols-3">
+        <div v-for="index in 3" :key="index" class="rounded-xl bg-slate-100 p-4">
+          <div class="h-3 w-2/3 rounded-full bg-slate-200" />
+          <div class="mt-3 h-7 w-1/3 rounded-lg bg-slate-200" />
+        </div>
+      </div>
+      <div class="mt-5 space-y-3 border-t border-slate-100 pt-5">
+        <div class="h-3 w-full rounded-full bg-slate-100" />
+        <div class="h-3 w-5/6 rounded-full bg-slate-100" />
       </div>
     </div>
   </div>
 
   <section
     v-else
-    class="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center shadow-card"
+    class="surface-panel px-5 py-12 text-center"
     :role="status === 'error' ? 'alert' : 'status'"
   >
     <div
       class="mx-auto grid size-12 place-items-center rounded-2xl"
-      :class="status === 'error' ? 'bg-rose-50 text-rose-600' : 'bg-brand-50 text-brand-600'"
+      :class="status === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700'"
     >
       <svg
         v-if="status === 'error'"
@@ -69,7 +83,7 @@ defineEmits<{ retry: [] }>()
     <h2 class="mt-4 text-lg font-extrabold text-slate-900">
       {{ title || $t(status === 'error' ? 'Nekaj se je zataknilo' : 'Za ta izbor še ni zadetkov') }}
     </h2>
-    <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+    <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
       {{
         message ||
         $t(
