@@ -350,7 +350,8 @@ jobs:
           curl --fail --show-error --silent --retry 20 --retry-delay 3 --retry-all-errors \
             http://127.0.0.1:18081/api/v1/health
           curl --fail --show-error --silent http://127.0.0.1:18081/openapi.json >/dev/null
-          docker compose --env-file .env.production.example -f compose.production.yaml exec -T backend \
+          docker compose --env-file .env.production.example -f compose.production.yaml exec -T \
+            -e XDG_CONFIG_HOME=/tmp backend \
             php artisan tinker --execute="app('mail.manager')->mailer()->getSymfonyTransport();"
           docker compose --env-file .env.production.example -f compose.production.yaml ps
 
