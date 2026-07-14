@@ -81,12 +81,13 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@20529878ed81ef8e78ddf08b480401e6101a850f # 2.35.3
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: "8.5"
           extensions: bcmath, curl, dom, fileinfo, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, redis, sqlite3, xml, zip
           coverage: none
           tools: composer:2.9.2
+          github-token: ${{ github.token }}
 
       - name: Validate Composer metadata
         run: composer validate --strict
