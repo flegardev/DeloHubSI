@@ -7,6 +7,8 @@ one identity and company model while job-specific rules remain separated.
 Created and maintained by [Tini Flegar](https://github.com/flegardev). DeloHub SI keeps its own product identity;
 personal portfolio branding is intentionally limited to this documentation credit.
 
+Full-Stack Developer · IT & Finance · [flegardev@gmail.com](mailto:flegardev@gmail.com)
+
 > **Project status:** Milestones 1–3 and the repository-side production-quality portfolio slice are complete and
 > locally verified. The product includes typed job discovery, employer listing/applicant/team workflows, private
 > candidate profiles and clean-scanned resumes, applications and messaging, alerts/notifications, analytics,
