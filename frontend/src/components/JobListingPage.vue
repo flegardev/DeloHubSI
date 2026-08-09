@@ -633,7 +633,7 @@ onMounted(() => void loadTaxonomies())
             </p>
           </aside>
 
-          <div>
+          <div class="min-w-0">
             <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p class="text-sm font-bold text-brand-700">{{ $t('Aktualne priložnosti') }}</p>
