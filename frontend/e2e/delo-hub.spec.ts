@@ -172,7 +172,9 @@ test('discovery recovers from a failed request and survives browser navigation',
   await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
   await page.reload()
   await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
-  const unexpectedBrowserErrors = browserErrors.filter((error) => !error.includes('net::ERR_FAILED'))
+  const unexpectedBrowserErrors = browserErrors.filter(
+    (error) => !error.includes('net::ERR_FAILED'),
+  )
   expect(browserErrors.some((error) => error.includes('net::ERR_FAILED'))).toBe(true)
   expect(unexpectedBrowserErrors, unexpectedBrowserErrors.join('\n')).toEqual([])
 })
