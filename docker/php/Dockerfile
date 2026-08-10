@@ -1,5 +1,5 @@
-ARG PHP_VERSION=8.5.8
-ARG PHP_DIGEST=sha256:e2fad384d7457ec2f9afd16e202eaba20aa0671cc143194766626a0f478aaed0
+ARG PHP_VERSION=8.5.9
+ARG PHP_DIGEST=sha256:7b1deadd1d73c72d2eb952ebb494cd3e902d7b6ae4e4b3cd1113a1041b530c2c
 ARG COMPOSER_VERSION=2.10.2
 ARG COMPOSER_DIGEST=sha256:5946476338742b200bb9ff88f8be56275ddae4b3949c72305cb0dbf10cfcb760
 
@@ -110,7 +110,7 @@ RUN apt-get update \
         libpng16-16 \
         libpq5 \
         libzip4 \
-    && apt-get purge -y --auto-remove $PHPIZE_DEPS curl \
+    && apt-get purge -y --auto-remove $PHPIZE_DEPS curl linux-libc-dev \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f \

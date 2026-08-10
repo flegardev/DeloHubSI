@@ -148,7 +148,7 @@ services:
       dockerfile: docker/php/Dockerfile
       target: production
       args:
-        PHP_VERSION: "8.5.8"
+        PHP_VERSION: "8.5.9"
         COMPOSER_VERSION: "2.10.2"
         REDIS_EXTENSION_VERSION: "6.3.0"
     restart: unless-stopped

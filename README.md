@@ -4,6 +4,11 @@ DeloHub SI is a portfolio-grade Slovenian employment platform designed around tw
 system: temporary student work and regular career employment. Candidates, employers, and administrators share
 one identity and company model while job-specific rules remain separated.
 
+Created and maintained by [Tini Flegar](https://github.com/flegardev). DeloHub SI keeps its own product identity;
+personal portfolio branding is intentionally limited to this documentation credit.
+
+Full-Stack Developer · IT & Finance · [flegardev@gmail.com](mailto:flegardev@gmail.com)
+
 > **Project status:** Milestones 1–3 and the repository-side production-quality portfolio slice are complete and
 > locally verified. The product includes typed job discovery, employer listing/applicant/team workflows, private
 > candidate profiles and clean-scanned resumes, applications and messaging, alerts/notifications, analytics,
@@ -413,9 +418,9 @@ See [Security and privacy](docs/security.md) before implementing any personal-da
 - Treat failing security, migration, backend-test, frontend-build, lint, and type checks as merge blockers once those
   checks exist.
 
-## License
+## Portfolio & Source Rights
 
-No repository-wide license has been selected. All rights remain with the repository owner unless a license is added.
-Licenses declared by framework templates and third-party dependencies apply to those components; they do not by
-themselves grant a license for the repository's original application code. The owner should choose and add a root
-license before public distribution.
+This project is part of the [Tini Flegar Software Engineering Portfolio](https://github.com/flegardev/flegartech-site).
+
+The source code is publicly visible for portfolio review and demonstration purposes. It is not released as open-source software. For usage terms and rights, please see [PORTFOLIO_USE.md](PORTFOLIO_USE.md).
+

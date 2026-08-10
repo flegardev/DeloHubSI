@@ -172,7 +172,9 @@ test('discovery recovers from a failed request and survives browser navigation',
   await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
   await page.reload()
   await expect(page.getByText('Backend PHP razvijalec', { exact: true }).first()).toBeVisible()
-  const unexpectedBrowserErrors = browserErrors.filter((error) => !error.includes('net::ERR_FAILED'))
+  const unexpectedBrowserErrors = browserErrors.filter(
+    (error) => !error.includes('net::ERR_FAILED'),
+  )
   expect(browserErrors.some((error) => error.includes('net::ERR_FAILED'))).toBe(true)
   expect(unexpectedBrowserErrors, unexpectedBrowserErrors.join('\n')).toEqual([])
 })
@@ -194,10 +196,41 @@ test('key surfaces remain keyboard-usable and overflow-free across breakpoints',
       await page.goto(path)
       await expect(page.locator('main h1')).toBeVisible()
       await expect
-        .poll(() =>
-          page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const viewportWidth = window.innerWidth
+              const documentWidth = document.documentElement.scrollWidth
+
+              if (documentWidth <= viewportWidth + 1) return null
+
+              const overflowingElements = [...document.querySelectorAll<HTMLElement>('*')]
+                .map((element) => {
+                  const bounds = element.getBoundingClientRect()
+
+                  return {
+                    element: [
+                      element.tagName.toLowerCase(),
+                      element.id ? `#${element.id}` : '',
+                      ...element.classList
+                        .toString()
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .map((name) => `.${name}`),
+                    ].join(''),
+                    left: Math.round(bounds.left),
+                    right: Math.round(bounds.right),
+                    width: Math.round(bounds.width),
+                  }
+                })
+                .filter(({ left, right }) => left < -1 || right > viewportWidth + 1)
+                .slice(0, 8)
+
+              return { documentWidth, viewportWidth, overflowingElements }
+            }),
+          { message: `Expected ${path} to fit a ${viewport.width}px viewport` },
         )
-        .toBe(true)
+        .toBeNull()
     }
   }
 
