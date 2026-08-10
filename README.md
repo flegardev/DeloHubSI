@@ -418,9 +418,9 @@ See [Security and privacy](docs/security.md) before implementing any personal-da
 - Treat failing security, migration, backend-test, frontend-build, lint, and type checks as merge blockers once those
   checks exist.
 
-## License
+## Portfolio & Source Rights
 
-No repository-wide license has been selected. All rights remain with the repository owner unless a license is added.
-Licenses declared by framework templates and third-party dependencies apply to those components; they do not by
-themselves grant a license for the repository's original application code. The owner should choose and add a root
-license before public distribution.
+This project is part of the [Tini Flegar Software Engineering Portfolio](https://github.com/flegardev/flegartech-site).
+
+The source code is publicly visible for portfolio review and demonstration purposes. It is not released as open-source software. For usage terms and rights, please see [PORTFOLIO_USE.md](PORTFOLIO_USE.md).
+
