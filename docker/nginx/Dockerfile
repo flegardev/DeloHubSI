@@ -19,6 +19,8 @@ RUN npm run build
 
 FROM nginx:${NGINX_VERSION}@${NGINX_DIGEST} AS production
 
+RUN apk upgrade --no-cache
+
 COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY docker/nginx/production.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
