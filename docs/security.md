@@ -240,7 +240,7 @@ create, and revoke separately. Tokens must still be treated as bearer credential
 
 The current resume workflow implements a deliberately narrow private-file boundary:
 
-- Local Compose uses a private S3-compatible MinIO bucket; production Compose requires `RESUME_DISK=s3`, explicit
+- Local Compose uses S3Mock for fictional test data. Production Compose requires `RESUME_DISK=s3`, explicit
   bucket credentials, and a private reachable ClamAV service. Native backend setup may use the private local disk.
 - Laravel first writes bytes under a server-generated `.quarantine/resumes/{candidate_profile_id}/{uuid}.{extension}`
   key. A clean verdict moves the object to a separately randomized `resumes/{candidate_profile_id}/...` key.

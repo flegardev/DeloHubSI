@@ -64,7 +64,7 @@ flowchart LR
         Redis[(Redis)]
         Rabbit[(RabbitMQ)]
         Elastic[(Elasticsearch)]
-        Objects[(Private S3-compatible objects / MinIO locally)]
+        Objects[(Private S3-compatible objects / S3Mock locally)]
         Scanner[ClamAV]
     end
 
@@ -99,7 +99,7 @@ flowchart LR
 | RabbitMQ                                      | Confirmed publication of transactional domain-outbox events                                                      | Direct user-facing consistency                  |
 | Elasticsearch                                 | Rebuildable ranked public-job text-search projection                                                             | Canonical jobs or visibility rules              |
 | SMTP / Mailpit locally                        | Verification, invitation, and job-alert email delivery                                                           | Durable application state                       |
-| Private S3-compatible storage (MinIO locally) | Quarantined and clean resume objects behind policy-gated signed capabilities                                     | Resume metadata, scan verdict, or authorization |
+| Private S3-compatible storage (S3Mock locally) | Quarantined and clean resume objects behind policy-gated signed capabilities                                     | Resume metadata, scan verdict, or authorization |
 | ClamAV                                        | Streamed signature verdicts for quarantined objects                                                              | Authorization or object lifecycle               |
 
 ## Domain shape
@@ -819,8 +819,8 @@ PostgreSQL.
   active published job and a resume owned by that candidate.
 - **Implemented:** application creation, employer transitions, and candidate withdrawal append status history in
   the same database transaction as the current status update.
-- **Implemented:** resume metadata and scan state belong in PostgreSQL; local Compose uses private S3-compatible
-  MinIO objects and production requires `RESUME_DISK=s3`. New bytes enter randomized quarantine keys. An encrypted,
+- **Implemented:** resume metadata and scan state belong in PostgreSQL. Local Compose uses S3Mock with fictional
+  data and production requires `RESUME_DISK=s3`. New bytes enter randomized quarantine keys. An encrypted,
   unique, after-commit `ScanResume` job streams them to ClamAV on the `security` queue; only a persisted clean verdict
   moves the object out of quarantine and permits applications or five-minute signed downloads. Pending, infected,
   error, missing-object, and scanner-outage states fail closed. API resources never expose disk/path/digest, scan
@@ -935,7 +935,7 @@ is stale for five minutes. Compose also applies explicit CPU, memory, and PID ce
 and narrowly scoped writable volumes/tmpfs mounts; operators must load-test and tune those bounded defaults for the
 selected host rather than removing them.
 
-The local stack runs RabbitMQ, Elasticsearch, MinIO, and ClamAV for integration testing. The production Compose
+The local stack runs RabbitMQ, Elasticsearch, S3Mock, and ClamAV for integration testing. The production Compose
 contract instead requires operator-provided endpoints, which may be self-hosted or managed: private S3-compatible
 resume storage, a private reachable ClamAV host, Elasticsearch HTTPS with verified TLS/basic credentials, and
 RabbitMQ TLS with peer and hostname verification. The
@@ -947,7 +947,7 @@ network without host ports.
 1. **Local vertical slices:** Compose services, migrations, environment-guarded fictional admin/employer/job/candidate
    data, public discovery, employer authoring/applicant APIs, candidate profile/resume/application/saved-job/alert/
    notification APIs, admin moderation/audit APIs and dashboard, Redis taxonomy cache and alert queue, worker,
-   scheduler, private MinIO object storage, ClamAV resume scanning, local mail capture, and development logging.
+   scheduler, local S3Mock object storage, ClamAV resume scanning, local mail capture, and development logging.
 2. **CI:** clean dependency installs, lint/static checks, isolated PostgreSQL, migrations, tests, frontend build,
    and dependency/security scanning.
 3. **Staging candidate:** immutable PHP/Nginx images, a no-seeder production Compose topology, one-shot migration

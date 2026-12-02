@@ -63,7 +63,7 @@ Before real personal data is accepted, the controller must approve and document:
 
 The demo seeder uses conspicuously fictional identities and credentials. Keep local and staging environments
 fictional-only, do not upload real CVs, and do not copy production databases into test environments. Access to
-Mailpit, MinIO, RabbitMQ management, Elasticsearch, database ports, logs, backups, and browser traces must remain
+Mailpit, S3Mock, RabbitMQ management, Elasticsearch, database ports, logs, backups, and browser traces must remain
 local or otherwise access-controlled.
 
 When testing export or anonymization, use an isolated database and verify token revocation, private-object cleanup,

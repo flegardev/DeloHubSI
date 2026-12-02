@@ -11,7 +11,7 @@ pull request.
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Backend test process         | Fast API, policy, domain, queue, and failure-path tests                                                               | Dedicated test configuration and database; external search/storage/scanner behavior is isolated where appropriate |
 | Frontend Vitest/jsdom        | Components, stores, API clients, localization, route metadata, and view states                                        | Deterministic fixtures and mocked API boundaries                                                                  |
-| Local Compose                | Real PostgreSQL, Redis, RabbitMQ, Elasticsearch, Mailpit, MinIO, ClamAV, Laravel, Vue, worker, and scheduler behavior | Fictional demo data only                                                                                          |
+| Local Compose                | PostgreSQL, Redis, RabbitMQ, Elasticsearch, Mailpit, S3Mock, ClamAV, Laravel, Vue, worker, and scheduler behavior | Fictional demo data only                                                                                          |
 | Playwright Compose run       | Public, candidate, employer, administrator, and responsive browser journeys                                           | Fresh seeded local database and local services                                                                    |
 | Production-candidate Compose | Immutable image, migration-gate, non-root runtime, ingress, and health smoke checks                                   | Explicit non-production CI values; no demo seeding                                                                |
 
@@ -91,7 +91,8 @@ isolated when a disposable test project runs alongside another local project.
 
 Local Compose provides every essential integration without paid accounts:
 
-- MinIO exercises generic private S3-compatible storage.
+- S3Mock exercises the local S3 upload and download workflow with fictional data. Its loopback endpoint does not validate AWS signatures. The production stack requires a private S3-compatible provider.
+- The new development stack uses the `s3mock_data` volume. Objects in an old `minio_data` volume need an explicit S3 export and import if you want to carry them over.
 - ClamAV exercises clean-file and EICAR fail-closed behavior.
 - Elasticsearch exercises projection/search while tests also verify PostgreSQL fallback.
 - RabbitMQ exercises confirmed outbox publication; PostgreSQL remains the delivery ledger.
