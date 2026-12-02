@@ -1,5 +1,5 @@
-ARG PHP_VERSION=8.5.9
-ARG PHP_DIGEST=sha256:7b1deadd1d73c72d2eb952ebb494cd3e902d7b6ae4e4b3cd1113a1041b530c2c
+ARG PHP_VERSION=8.5.13
+ARG PHP_DIGEST=sha256:b339335d5afbf13a15433bfb93fc3030942c7f922b512fe4dd2341854c825daa
 ARG COMPOSER_VERSION=2.10.2
 ARG COMPOSER_DIGEST=sha256:5946476338742b200bb9ff88f8be56275ddae4b3949c72305cb0dbf10cfcb760
 
@@ -14,6 +14,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
     PATH="/var/www/backend/vendor/bin:${PATH}"
 
 RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         $PHPIZE_DEPS \
         ca-certificates \
@@ -101,6 +102,7 @@ ENV APP_ENV=production \
     RUN_SEEDERS=0
 
 RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         libfcgi-bin \

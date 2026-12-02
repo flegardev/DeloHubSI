@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Enums\CandidateProfileType;
+use App\Enums\ResumeScanStatus;
 use App\Enums\RoleName;
 use App\Models\CandidateProfile;
-use App\Models\Company;
-use App\Models\Job;
-use App\Models\JobApplication;
 use App\Models\Resume;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -34,7 +34,7 @@ class ResumeAuthorizationTest extends TestCase
         $resume = $this->createAvailableResume($candidate);
 
         // Attempt direct access without signature
-        $response = $this->get('/api/v1/resumes/' . $resume->id . '/download');
+        $response = $this->get('/api/v1/resumes/'.$resume->id.'/download');
         $response->assertStatus(403);
     }
 
@@ -50,7 +50,7 @@ class ResumeAuthorizationTest extends TestCase
         );
 
         // Tamper with signature query parameter
-        $tamperedUrl = $validSignedUrl . 'tampered';
+        $tamperedUrl = $validSignedUrl.'tampered';
         $response = $this->get($tamperedUrl);
         $response->assertStatus(403);
     }
@@ -80,7 +80,7 @@ class ResumeAuthorizationTest extends TestCase
 
         Sanctum::actingAs($candidateA);
 
-        $response = $this->deleteJson('/api/v1/candidate/resumes/' . $resumeB->id);
+        $response = $this->deleteJson('/api/v1/candidate/resumes/'.$resumeB->id);
         $response->assertStatus(403);
     }
 
@@ -88,7 +88,7 @@ class ResumeAuthorizationTest extends TestCase
     {
         return User::factory()->create([
             'email_verified_at' => now(),
-            'role_id' => \App\Models\Role::query()->where('name', RoleName::Candidate->value)->value('id'),
+            'role_id' => Role::query()->where('name', RoleName::Candidate->value)->value('id'),
         ]);
     }
 
@@ -96,9 +96,9 @@ class ResumeAuthorizationTest extends TestCase
     {
         $profile = CandidateProfile::firstOrCreate(
             ['user_id' => $user->id],
-            ['profile_type' => \App\Enums\CandidateProfileType::Career->value]
+            ['profile_type' => CandidateProfileType::Career->value]
         );
-        $path = 'resumes/' . $user->id . '/test_resume.pdf';
+        $path = 'resumes/'.$user->id.'/test_resume.pdf';
         Storage::disk('local')->put($path, '%PDF-1.4 mock resume content');
 
         return $profile->resumes()->create([
@@ -109,7 +109,7 @@ class ResumeAuthorizationTest extends TestCase
             'mime_type' => 'application/pdf',
             'size_bytes' => 1024,
             'sha256' => hash('sha256', '%PDF-1.4 mock resume content'),
-            'scan_status' => \App\Enums\ResumeScanStatus::Clean,
+            'scan_status' => ResumeScanStatus::Clean,
             'scanned_at' => now(),
         ]);
     }
