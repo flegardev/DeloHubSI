@@ -122,6 +122,20 @@ jobs:
       - name: Seed required reference data
         run: php artisan db:seed --class=DatabaseSeeder --force --no-interaction
 
+      - name: Rehearse PostgreSQL backup and restore
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp ../scripts/backup "${POSTGRES_CONTAINER}:/tmp/delohub-backup-scripts"
+          docker exec -i "${POSTGRES_CONTAINER}" sh -eu <<'SH'
+          export PGHOST=127.0.0.1 PGPORT=5432
+          export PGDATABASE="$POSTGRES_DB" PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD"
+          backup_dir=$(mktemp -d)
+          /tmp/delohub-backup-scripts/postgres-backup.sh --output "$backup_dir/rehearsal.dump"
+          /tmp/delohub-backup-scripts/postgres-restore-test.sh \
+            --input "$backup_dir/rehearsal.dump" --confirm-ephemeral-test
+          SH
+
       - name: Run backend tests
         run: php artisan test --colors=always
 
