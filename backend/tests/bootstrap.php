@@ -6,6 +6,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 
 $testingEnvironment = [
     'APP_ENV' => 'testing',
+    'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
     'APP_MAINTENANCE_DRIVER' => 'file',
     'BCRYPT_ROUNDS' => '4',
     'BROADCAST_CONNECTION' => 'null',

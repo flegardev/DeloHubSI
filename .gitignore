@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.*.example
+!/backend/.env.testing
 *.pem
 *.key
 
