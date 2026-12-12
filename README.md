@@ -1,4 +1,14 @@
-# DeloHub SI -- Employment Platform & Career Portal
+# DeloHubSI
+
+A Slovenian job marketplace built with Laravel, Vue, PostgreSQL, Redis and Elasticsearch.
+
+[Engineering case study](https://flegardev-portfolio.vercel.app/work/delohub-si) · [Architecture](docs/architecture.md) · [FlegarDev portfolio](https://flegardev-portfolio.vercel.app/)
+
+## Project status
+
+The API owns candidate, employer and administrator permissions, including access to résumés. The repository’s CI and recovery rehearsal cover isolated services. Hosted staging still needs its own worker, mail, storage and recovery checks.
+
+Source entry points are organized in `backend`, `frontend`, `docs`. See [security reporting](SECURITY.md) for sensitive findings.
 
 A full-stack Slovenian employment and career matching platform built with Vue 3, Laravel REST API, PostgreSQL, and Docker Compose, featuring regional taxonomy search, candidate portals, employer analytics, and admin moderation workflows.
 
